@@ -1,5 +1,5 @@
 import * as G from './geo.js';
-import { stabil } from './fem.js';
+import { bewerte, kalibriere, messwert, verschiebung, verfeinert, farbton, DAUERFEST, MODUL } from './statik.js';
 import { zeichnung } from './plan.js';
 import { SOCKEL, FARBEN, FILAMENTE, farbname, einmitten, VERB, REGLER, START, WAHL, BETTEN, BIRNEN, EX, EXGRENZEN, bettMass, dateiname, exSaeubern, grenze, setze, artWechseln, saeubern, gesamt, setzeDurchmesser, setzeSchirm, setzeHoehe, hoehenRegler, skaliere, vorlageAnwenden } from './werte.js';
 import { gramm, grenzen, vereint, platten, plattenNetz, dreimf } from './export.js';
@@ -276,18 +276,20 @@ function uebernehmen(p, eckig, zu) {
 // ---------- Stabilität (rechnet nebenher) ----------
 let helfer = null, anfrage = 0; const offen = new Map();
 try { helfer = new Worker('./worker.js', { type: 'module' }); helfer.onmessage = e => { offen.get(e.data.id)?.(e.data.r); offen.delete(e.data.id); }; helfer.onerror = () => { helfer = null; for (const [id, f] of offen) f(undefined); offen.clear(); }; } catch { helfer = null; }
-async function festigkeit(s, e) {
+const statikDaten = (s, e) => ({ id: ++anfrage, polys: e.trag, dicke: s.dicke - (s.gAn ? s.gT * (s.gSeite === 'beide' ? 2 : 1) : 0), F: e.K.F, nach: e.K.F.map((_, i) => e.K.nach(i)), folge: [...new Set(G.wickelfolge(s, e.K).schritte.map(x => x.von))], anzahl: s.anzahl, zug: s.zug, dehn: s.dehn, luft: ['steck', 'stift'].includes(G.verbindung(s)) ? s.spiel / s.steck : 0, o: G.halter(s).o, u: G.halter(s).u });
+async function festigkeit(s, e, mehr = {}) {
   if (!e.K.n) return null;
-  const d = { id: ++anfrage, polys: e.trag, dicke: s.dicke - (s.gAn ? s.gT * (s.gSeite === 'beide' ? 2 : 1) : 0), last: G.fadenlast(s, e.K), o: G.halter(s).o, u: G.halter(s).u, zug: s.zug };
+  const d = { ...statikDaten(s, e), ...mehr };
   if (helfer) { const r = await new Promise(f => { offen.set(d.id, f); helfer.postMessage(d); }); if (r !== undefined) return r; }
-  await new Promise(f => setTimeout(f, 20)); return stabil(d);
+  await new Promise(f => setTimeout(f, 20)); return d.messen ? kalibriere(d, d.messen, d.mm) : bewerte(d);
 }
-async function stabilRechnen() { const e = erg, r = await festigkeit(S, e).catch(x => (console.error(x), null)); if (e !== erg) return; e.stab = r; pruefe(); zeichne(); }
+let rechnet = null;                                          // nie mehr als eine Rechnung gleichzeitig, danach gleich die neueste Form
+async function stabilRechnen() { while (rechnet) await rechnet; const e = erg; if (e.stab !== undefined) return; rechnet = festigkeit(S, e).catch(x => (console.error(x), null)); const r = await rechnet; rechnet = null; if (e !== erg) return stabilRechnen(); e.stab = r; pruefe(); zeichne(); statikZeigen(); planBald(); }
 $('stark').onclick = staerken;
 async function staerken() {                            // erst dicker, dann breiter, bis Faktor 2 erreicht ist
   const b = $('stark'); b.disabled = true; b.textContent = 'Rechnet …'; const s = structuredClone(S), vor = JSON.stringify(S); let gut = false;
   for (let i = 0; i < 16; i++) {
-    const r = await festigkeit(s, G.rippe(s)); if (!r) break; if (r.faktor >= 2 && r.weg <= 3) { gut = true; break; }
+    const r = await festigkeit(s, G.rippe(s), { ordnung2: false }); if (!r) break; if (r.faktor >= 2 && r.weg <= 3) { gut = true; break; }
     if (s.dicke < 10) s.dicke = Math.min(10, Math.max(s.dicke + .5, Math.ceil(s.dicke * (r.art === 'knick' ? Math.cbrt(2 / r.faktor) : 2 / r.faktor) * 2) / 2)); else if (s.band < 60) s.band = Math.min(60, s.band + 2.5); else break; einmitten(s);
   }
   b.disabled = false; b.textContent = 'Automatisch verstärken';
@@ -302,7 +304,7 @@ function rechne() {
   if (!bereit) { zeichne(); return; }
   einmitten(S); try { erg = G.rippe(S); } catch (e) { console.error(e); $('hinweis').textContent = 'Aus dieser Kontur entsteht kein Körper. Mit „Rückgängig“ zurück.'; return; }
   zeichne(); pruefe(); raumNeu?.();
-  clearTimeout(rechne.t); rechne.t = setTimeout(umfeldBauen, 160); clearTimeout(rechne.s); rechne.s = setTimeout(stabilRechnen, 320); planBald();
+  clearTimeout(rechne.t); rechne.t = setTimeout(umfeldBauen, 160); clearTimeout(rechne.s); rechne.s = setTimeout(stabilRechnen, 320); statikZeigen(); planBald();
 }
 const sch = () => [S.typ, S.anzahl, S.dicke, S.spiel, S.staebe, S.fassung, S.kabel, S.deckH, S.hoehe, S.oL, S.uL, S.gRing, S.gRH, S.gT, ...G.ARTEN.flatMap(a => (a.eigene || []).map(e => S[e[1]])), S.oD, S.oI, S.oH, S.uD, S.uI, S.uH, S.oForm, S.uForm, S.vH, S.vT, S.steck, S.sArt, S.band, S.lippe, ...Object.keys(S).filter(k => /^l[A-Z]/.test(k)).map(k => S[k])].join();
 function umfeldBauen() { const k = sch(); if (k === umfeld) return; teile = { ring: G.ring(S), liste: G.art(S).teile(S).map(x => { const mesh = x.netz(), [a, b] = grenzen(mesh); return { ...x, mesh, hoch: b[2] - a[2], breit: Math.max(b[0] - a[0], b[1] - a[1]) }; }), typ: S.typ, loch: G.lochbild(S), deckNr: G.deckNummern(S) }; zeigeLochbild(); umfeld = k; pruefe(); raumUmfeld?.(); planBald(); }
@@ -423,6 +425,47 @@ const planBlick = () => { const v = $('plan').firstChild; if (v?.setAttribute) v
   $('plan-svg').onclick = async () => { await aktuell(); if (planDa()) await ablegen(`${exName()}_Zeichnung_V${S.stand}.svg`, zeichnung(S, planDaten()), $('plan-meld')); setTimeout(() => { $('plan-meld').textContent = ''; }, 5000); };
   new ResizeObserver(() => { if (el.clientWidth && !el.firstChild) planBald(); }).observe(el);
 }
+// ---------- Statik: verformte Rippe mit Farben ----------
+const Q = { an: false, zeit: 'kurz', art: 'spannung', x: 2 }; let raumStatik = null;
+const statikFall = () => { const x = erg?.stab?.statik; return x?.[Q.zeit]?.u ? [x, x[Q.zeit]] : null; };
+const statikMax = (x, f) => Q.art === 'spannung' ? Math.max(f.max, Q.zeit === 'lang' ? DAUERFEST : 1) : Q.art === 'weg' ? Math.max(.5, f.weg) : 1;
+// Wert 0..1 je Knoten, damit Bild und 3D dieselben Farben zeigen
+function statikKnoten(x, f) {
+  const m = statikMax(x, f), v = new Float32Array(x.ort.length); if (Q.art === 'weg') { for (let k = 0; k < v.length; k++) v[k] = Math.hypot(f.u[2 * k], f.u[2 * k + 1]) / m; return v; }
+  if (Q.art === 'kipp') { if (f.kipp) for (let k = 0; k < v.length; k++) v[k] = Math.abs(f.kipp[k]); return v; }
+  const n = new Float32Array(v.length); x.ek.forEach((e, z) => { const g = x.zellen[z][2]; for (const k of e) { v[k] += f.vm[z] * g; n[k] += g; } }); for (let k = 0; k < v.length; k++) v[k] = v[k] / (n[k] || 1) / m; return v;
+}
+const kippMass = f => f.knick > 1.05 ? Math.min(20, 1 / (f.knick - 1)) : null;      // seitliche Auslenkung bei 1 mm Anfangsfehler
+function statikZeigen() {
+  $('k-statik').textContent = !erg?.stab ? (erg?.stab === undefined ? 'rechnet …' : '–') : `Faktor ${de(Math.floor(erg.stab.faktor * 10) / 10, 1)}`; $('k-statik').className = erg?.stab && erg.stab.faktor < 2 ? 'rot' : '';
+  for (const b of $('q-zeit').children) b.setAttribute('aria-pressed', b.dataset.q === Q.zeit); $('q-art').value = Q.art; $('q-x').value = Q.x; for (const i of ['statik', 'q-3d']) $(i).setAttribute('aria-pressed', Q.an);
+  const q = statikFall(); raumStatik?.(); if (!q) { $('q-bild').innerHTML = ''; $('q-skala').hidden = true; $('q-werte').innerHTML = ''; $('q-rat').innerHTML = `<li>${erg?.stab === undefined ? 'Wird gerechnet …' : 'Für diese Form nicht rechenbar.'}</li>`; return; }
+  const [x, f] = q, K = erg.K, w = statikKnoten(x, f), m = statikMax(x, f), ue = Q.x, hg = G.haengt(S), dz = hg ? -f.ring : 0, P = k => [x.ort[k][0] + ue * f.u[2 * k], x.ort[k][1] + ue * (f.u[2 * k + 1] + dz)], rgb = a => `rgb(${farbton(a).map(Math.round).join(',')})`, pk = p => p[0].toFixed(1) + ' ' + (-p[1]).toFixed(1);
+  // Bild: unverformter Umriss gestrichelt, verformte Zellen eingefärbt
+  const v = verschiebung(x, f.u), rand = erg.trag.map(p => 'M' + p.map(a => pk(a)).join('L') + 'Z').join(''), neu = erg.trag.map(p => 'M' + p.map(a => { const [dx, dy] = v(...a); return pk([a[0] + ue * dx, a[1] + ue * (dy + dz)]); }).join('L') + 'Z').join('');
+  let bk = 0, bw = 0; x.ort.forEach((_, k) => { const d = Math.hypot(f.u[2 * k], f.u[2 * k + 1] + dz); if (d > bw) { bw = d; bk = k; } });
+  const alle = [...x.ort.map((_, k) => P(k)), ...x.ort], x0 = Math.min(...alle.map(p => p[0])) - 26, x1 = Math.max(...alle.map(p => p[0])) + 30, y0 = Math.min(...alle.map(p => p[1])) - 10, y1 = Math.max(...alle.map(p => p[1])) + 14, fs = (y1 - y0) / 20, a = x.ort[bk], b = P(bk), st = 'vector-effect="non-scaling-stroke"';
+  const zelle = x.ek.map(e => `<path d="M${e.map(k => pk(P(k))).join('L')}Z" fill="${rgb(e.reduce((s, k) => s + w[k], 0) / 4)}"/>`).join(''), wo = Q.art === 'kipp' ? null : f.wo && v(...f.wo), hot = wo && [f.wo[0] + ue * wo[0], f.wo[1] + ue * (wo[1] + dz)];
+  $('q-bild').innerHTML = `<svg viewBox="${x0} ${-y1} ${x1 - x0} ${y1 - y0}" role="img" aria-label="Verformte Rippe, ${Q.art === 'spannung' ? 'Spannung' : Q.art === 'weg' ? 'Verschiebung' : 'seitliches Kippen'} als Farbe"><clipPath id="q-k"><path d="${neu}" clip-rule="evenodd"/></clipPath><g clip-path="url(#q-k)" shape-rendering="crispEdges">${zelle}</g><path d="${neu}" fill="none" stroke="#2a1a10" stroke-width="1" ${st}/><path d="${rand}" fill="none" stroke="#2a1a10" stroke-width="1" stroke-dasharray="4 3" opacity=".6" ${st}/><path d="M${pk(a)}L${pk(b)}" stroke="var(--akz)" stroke-width="2.5" ${st}/><circle cx="${b[0]}" cy="${-b[1]}" r="${fs * .28}" fill="var(--akz)"/><text x="${b[0] + (b[0] > (x0 + x1) / 2 ? -fs * .6 : fs * .6)}" y="${-b[1] - fs * .6}" font-size="${fs}" font-weight="600" fill="var(--akz)" stroke="#fff" stroke-width="${fs * .22}" paint-order="stroke" stroke-linejoin="round" text-anchor="${b[0] > (x0 + x1) / 2 ? 'end' : 'start'}">${de(bw, 1)} mm</text>${hot ? `<circle cx="${hot[0]}" cy="${-hot[1]}" r="${fs * .75}" fill="none" stroke="var(--rot)" stroke-width="2.5" ${st}/>` : ''}</svg>`;
+  $('q-skala').hidden = false; const gr = Q.zeit === 'lang'; $('q-skala').innerHTML = Q.art === 'kipp' ? `<span>fest</span><i></i><span>kippt am meisten</span><em>${f.kipp ? 'So weicht die Rippe seitlich aus. Die Größe im 3D ist beispielhaft.' : 'Kippt auch bei zwölffachem Zug nicht.'}</em>` : Q.art === 'weg' ? `<span>0</span><i></i><span>${de(m, 1)} mm</span><em>Gestrichelt: unverformt. Blauer Punkt: größte Verschiebung.</em>` : `<span>0</span><i></i><span>${de(m, 1)} N/mm²</span><em>Roter Kreis: höchste Spannung.${gr ? ` Auf Dauer sollen es höchstens ${de(DAUERFEST, 1)} sein.` : ''}</em>`;
+  const un = messwert(x, 'unten', f), ob = messwert(x, 'oben', f), ho = messwert(x, 'hoehe', f), grad = f.dreh.map(r => Math.abs(r) * 180 / Math.PI), T = f.T.map(t => t * 102), km = kippMass(f), mm = t => `${de(Math.max(0, t), 1)} mm`;
+  $('q-werte').innerHTML = [['Größte Verschiebung', mm(bw)], ['Unten nach innen', mm(un)], ['Oben nach innen', mm(ob)], [ho < 0 ? 'Schirm wird höher' : 'Schirm wird niedriger', mm(Math.abs(ho))], ['Höchste Spannung', `${de(f.max, 1)} N/mm²`], ['Kippt im Schlitz unten / oben', `${de(grad[0], 1)}° / ${de(grad[1], 1)}°`], ['Fadenzug danach', `${de(Math.max(0, Math.min(...T)))} bis ${de(Math.max(...T))} g`], ['Sicherheit gegen seitliches Kippen', f.knick >= 12 ? 'über 12' : de(f.knick, 1)], ['Seitlich erwartet', km == null ? 'kippt weg' : `ca. ${de(km, 1)} mm`]].map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('');
+  const L = [], z = Q.zeit === 'lang' ? 'auf Dauer' : 'schon beim Wickeln'; if (f.instabil) L.push([0, `Die Rippe wird ${z} instabil und klappt in der Ebene ein.`]);
+  if (f.knick < 1) L.push([0, `Die Rippe kippt ${z} seitlich weg. Am besten hilft mehr Rippendicke.`]); else if (f.knick < 2) L.push([0, `Wenig Reserve gegen seitliches Kippen ${z}. Mehr Rippendicke hilft am meisten.`]);
+  if (Q.zeit === 'lang' && f.max > DAUERFEST) L.push([0, 'Spannung über dem Dauerwert: Die Rippe kriecht an der rot markierten Stelle weiter. Rahmen breiter machen.']); if (Math.max(...grad) * Math.PI / 180 > .98 * S.spiel / S.steck && ['steck', 'stift'].includes(G.verbindung(S))) L.push([1, `Das Spiel im Schlitz ist ausgenutzt und macht einen Teil der Verbiegung aus. Mehr Stecktiefe, weniger Spiel oder Klemmnoppen helfen.`]);
+  if (!L.length) L.push([1, `Keine instabile Stelle ${z}.`]); $('q-rat').innerHTML = L.map(r => `<li class="${r[0] ? '' : 'nein'}">${r[1]}</li>`).join('');
+}
+{
+  const neu = () => { try { localStorage.setItem('rippen-statik', JSON.stringify({ zeit: Q.zeit, art: Q.art, x: Q.x })); } catch {} statikZeigen(); }; try { const o = JSON.parse(localStorage.getItem('rippen-statik')); if (['kurz', 'lang'].includes(o?.zeit)) Q.zeit = o.zeit; if (['spannung', 'weg', 'kipp'].includes(o?.art)) Q.art = o.art; if ([1, 2, 5, 10].includes(o?.x)) Q.x = o.x; } catch {}
+  for (const b of $('q-zeit').children) b.onclick = () => { Q.zeit = b.dataset.q; neu(); }; $('q-art').onchange = e => { Q.art = e.target.value; neu(); }; $('q-x').onchange = e => { Q.x = +e.target.value; neu(); };
+  $('statik').onclick = $('q-3d').onclick = () => { Q.an = !Q.an; if (Q.an && W.an) $('binden').click(); if (Q.an) $('rub-statik').open = true; statikZeigen(); };
+  $('q-los').onclick = async () => {
+    const mm = $('q-mm').valueAsNumber, was = $('q-was').value, m = $('q-meld'), b = $('q-los'); if (!(mm > 0)) { m.textContent = 'Bitte ein Maß in mm eintragen.'; return; } b.disabled = true; m.textContent = 'Rechnet, dauert ein paar Sekunden …'; await aktuell(); const e = erg, r = await festigkeit(S, e, { messen: was, mm }).catch(x => (console.error(x), null)); b.disabled = false; if (e !== erg) { m.textContent = ''; return; }
+    if (!r?.zug) { m.textContent = r ? `So viel ergibt die Rechnung auch mit 800 g Zug nicht (höchstens ${de(r.hoechstens, 1)} mm). Prüfe, ob Form, Dicke, Breite und Muster zu deiner Lampe passen.` : 'Ließ sich nicht rechnen.'; return; }
+    S.zug = Math.min(800, Math.max(20, r.zug)); zeigeWerte(); neuRechnen(); merken(); m.textContent = `Passt zu etwa ${S.zug} g Zug je Faden. Der Wert ist übernommen, alles ist neu gerechnet.`;
+  };
+}
+function neuRechnen() { neu(); }
 const haelt = s => s.rForm !== 'einfach' && s.zwick >= 10;
 const stiftText = () => { const { o, u } = G.halter(S); return `${S.anzahl} × ${G.stift(S, o)} mm oben, ${S.anzahl} × ${G.stift(S, u)} mm unten, aus Filament 1,75 mm`; };
 const schraubenListe = () => G.verbindung(S) === 'stift' ? [[`Filament 1,75 mm, Länge ${G.stift(S, G.halter(S).o)} mm (oben)`, S.anzahl], [`Filament 1,75 mm, Länge ${G.stift(S, G.halter(S).u)} mm (unten)`, S.anzahl]] : G.verbindung(S) === 'm3' ? [[`Schraube M3 x ${G.schraube(G.halter(S).o)} (oben)`, S.anzahl], [`Schraube M3 x ${G.schraube(G.halter(S).u)} (unten)`, S.anzahl]] : [];
@@ -809,11 +852,11 @@ async function raum() {
   };
   $('w-mehr').open = innerWidth > 640;                            // am Handy eingeklappt, damit die Lampe Platz hat
   $('w-mehr').addEventListener('toggle', () => { if (W.an) { versatz(); rahmen(); male(); } });
-  $('binden').onclick = () => { W.an = !W.an; $('faeden').disabled = W.an; $('binden').setAttribute('aria-pressed', W.an); $('hilfe').hidden = !W.an; if (W.an) { $('stil').setAttribute('aria-pressed', false); $('stile').hidden = true; if (an('einzeln')) $('einzeln').setAttribute('aria-pressed', false); if (an('licht')) $('licht').setAttribute('aria-pressed', false); W.sig = W.sig || ''; wickelNeu(); wickBauen(); } else { spielen(false); wickBauen(); } versatz(); wand.visible = !W.an; if (W.an) { vorher = [k.position.clone(), c.target.clone()]; rahmen(); } else if (vorher) { k.position.copy(vorher[0]); c.target.copy(vorher[1]); c.update(); } sicht(); wickelZeigen(); };
+  $('binden').onclick = () => { W.an = !W.an; if (W.an && Q.an) { Q.an = false; statikZeigen(); } $('faeden').disabled = W.an; $('binden').setAttribute('aria-pressed', W.an); $('hilfe').hidden = !W.an; if (W.an) { $('stil').setAttribute('aria-pressed', false); $('stile').hidden = true; if (an('einzeln')) $('einzeln').setAttribute('aria-pressed', false); if (an('licht')) $('licht').setAttribute('aria-pressed', false); W.sig = W.sig || ''; wickelNeu(); wickBauen(); } else { spielen(false); wickBauen(); } versatz(); wand.visible = !W.an; if (W.an) { vorher = [k.position.clone(), c.target.clone()]; rahmen(); } else if (vorher) { k.position.copy(vorher[0]); c.target.copy(vorher[1]); c.update(); } sicht(); wickelZeigen(); };
   const sicht = () => {
     $('r-info').hidden = !an('infos') || W.an;
-    const e = an('einzeln'), l = an('licht') && !e; if (ring) ring.visible = !e; if (teile.typ === S.typ) G.art(S).teile(S).forEach((q, i) => koerper[i]?.position.setZ(q.z)); for (const q of koerper) q.visible = !e; if (rohr) rohr.visible = !e; birne.visible = !e; kabel.visible = !e && !!G.art(S).szene(S).pendel;
-    { const A = G.art(S), h = A.haengt, H = G.halter(S), rm = H.o.z, m = birneFormen(), z = h ? rm + 2.5 : G.deck(S); birne.scale.z = h ? -1 : 1; birne.position.z = z; lampe.position.z = z + (h ? -m : m); lampe.shadow.camera.near = S.birneD * .55; kabel.position.z = rm; boden.position.z = A.szene(S).boden - .5; wand.position.z = A.szene(S).boden + 1400; if (ring) { const q = h ? H.u : H.o; ring.position.z = q.z - q.d / 2; } } if (faden) faden.visible = an('faeden') && !e && !W.an; if (wick) wick.visible = innen.visible = W.an && !e; if (fadenInnen) fadenInnen.visible = an('faeden') && !e && !W.an; schilderZeigen(); zettel.visible = W.an && !e; spitze.visible = W.an && !e && W.pos > 0 && W.wahl == null; rippen.forEach((x, i) => x.visible = !e || !i);
+    const e = an('einzeln'), l = an('licht') && !e && !(qRippen.length && !nurBild); if (ring) ring.visible = !e; if (teile.typ === S.typ) G.art(S).teile(S).forEach((q, i) => koerper[i]?.position.setZ(q.z)); for (const q of koerper) q.visible = !e; if (rohr) rohr.visible = !e; birne.visible = !e; kabel.visible = !e && !!G.art(S).szene(S).pendel;
+    { const A = G.art(S), h = A.haengt, H = G.halter(S), rm = H.o.z, m = birneFormen(), z = h ? rm + 2.5 : G.deck(S); birne.scale.z = h ? -1 : 1; birne.position.z = z; lampe.position.z = z + (h ? -m : m); lampe.shadow.camera.near = S.birneD * .55; kabel.position.z = rm; boden.position.z = A.szene(S).boden - .5; wand.position.z = A.szene(S).boden + 1400; if (ring) { const q = h ? H.u : H.o; ring.position.z = q.z - q.d / 2; } } if (faden) faden.visible = an('faeden') && !e && !W.an; if (wick) wick.visible = innen.visible = W.an && !e; if (fadenInnen) fadenInnen.visible = an('faeden') && !e && !W.an; schilderZeigen(); zettel.visible = W.an && !e; spitze.visible = W.an && !e && W.pos > 0 && W.wahl == null; const qa = qRippen.length > 0 && !nurBild && !W.an; rippen.forEach((x, i) => x.visible = !qa && (!e || !i)); qRippen.forEach((x, i) => x.visible = qa && (!e || !i)); if (qa) { if (faden) faden.visible = false; if (fadenInnen) fadenInnen.visible = false; if (ring) ring.position.z += qRing; } if (qFaden) qFaden.visible = qa && an('faeden') && !e;
     lampe.intensity = l ? 900 : 0; glas.emissiveIntensity = l ? 2.2 : 0; him.intensity = l ? (rohr ? 1.5 : .95) : 1.5; sonne.intensity = l ? .75 : 2; garn.emissive.set(l ? '#5a3c1c' : '#000'); stilSetzen(); male();
   };
   raumNeu = () => {
@@ -835,6 +878,19 @@ async function raum() {
     for (const m of [ring, rohr, ...koerper]) if (m) { m.castShadow = m.receiveShadow = true; sz.add(m); } sicht(); if (einpassen) raumEinpassen();
   };
   raumFarben = () => { for (const [m, k] of [[holz, 'fRippe'], [ringMat, 'fRing'], [nuss, 'fDeck'], [fussMat, 'fFuss'], [rohrMat, 'fRohr'], [km, 'fKabel'], [fas.material, 'fKabel']]) { m.color.set(S[k]); m.userData.f = { c: m.color.getHex(), m: m.userData.f?.m ?? m.metalness }; } sicht(); };
+  // Statik: eigene, fein unterteilte Rippe, verformt und eingefärbt, dazu die mitbewegten Fäden
+  const qMat = new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: .8, side: T.DoubleSide }); let qNetz = null, qZu = null, qRippen = [], qFaden = null, qRing = 0;
+  raumStatik = () => {
+    for (const m of qRippen) sz.remove(m); qRippen[0]?.geometry.dispose(); qRippen = []; if (qFaden) { sz.remove(qFaden); qFaden.geometry.dispose(); qFaden.dispose(); qFaden = null; } qRing = 0;
+    const q = Q.an && statikFall(); if (!q) { sicht(); return; } const [x, f] = q, hg = G.haengt(S), ue = Q.x, dz = hg ? -f.ring : 0; if (qZu !== erg) { qNetz = verfeinert(erg.mesh, 7); qZu = erg; }
+    const kipp = Q.art === 'kipp' && f.kipp, km = kippMass(f), seit = kipp ? (km == null ? 25 : Math.max(4, km * ue)) : 0, werte = statikKnoten(x, f), feld = new Float32Array(x.ort.length * 4); for (let k = 0; k < x.ort.length; k++) feld.set([f.u[2 * k], f.u[2 * k + 1], kipp ? f.kipp[k] : 0, werte[k]], 4 * k);
+    const v = verschiebung(x, feld, 4), n = qNetz.v.length / 3, p = new Float32Array(3 * n), c = new Float32Array(3 * n), fb = new T.Color(); for (let i = 0; i < n; i++) { const a = qNetz.v[3 * i], b = qNetz.v[3 * i + 1], [dx, dy, ds, w] = v(a, b); p[3 * i] = a + ue * dx; p[3 * i + 1] = b + ue * (dy + dz); p[3 * i + 2] = qNetz.v[3 * i + 2] + seit * ds; const [r1, g1, b1] = farbton(w); fb.setRGB(r1 / 255, g1 / 255, b1 / 255, T.SRGBColorSpace); c[3 * i] = fb.r; c[3 * i + 1] = fb.g; c[3 * i + 2] = fb.b; }
+    let g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('color', new T.BufferAttribute(c, 3)); g.setIndex(new T.BufferAttribute(qNetz.i, 1)); g.computeVertexNormals();
+    for (let i = 0; i < S.anzahl; i++) { const m = new T.Mesh(g, qMat), h = new T.Group(); m.rotation.x = Math.PI / 2; m.position.y = S.dicke / 2; m.castShadow = m.receiveShadow = true; h.add(m); h.geometry = g; h.rotation.z = i * 2 * Math.PI / S.anzahl; sz.add(h); qRippen.push(h); }
+    const K = erg.K, zp = K.F.map(a => v(...a)), F = K.F.map((a, i) => [a[0] + ue * zp[i][0], a[1] + ue * (zp[i][1] + dz)]), Kn = { ...K, F }, w0 = 2 * Math.PI / S.anzahl, a = new T.Vector3(), b = new T.Vector3(), l = new Float32Array(K.n * S.anzahl * 2); qFaden = new T.InstancedMesh(zyl, garn, Math.max(1, K.n * S.anzahl)); let w = 0;
+    for (let i = 0; i < K.n; i++) { const q = G.feld(S, Kn, i), sa = -seit * zp[i][2], sb = -seit * zp[K.nach(i)][2]; for (let j = 0; j < S.anzahl; j++) { const cw = Math.cos(j * w0), s = Math.sin(j * w0), cb = Math.cos((j + 1) * w0), s2 = Math.sin((j + 1) * w0), dreh = (r, [X1, Y1, Z1]) => r.set(X1 * cw - Y1 * s, X1 * s + Y1 * cw, Z1); dreh(a, q[0]); dreh(b, q[1]); a.x -= s * sa; a.y += cw * sa; b.x -= s2 * sb; b.y += cb * sb; l[2 * w] = i * .13; l[2 * w + 1] = .2; legen(qFaden, w++, a, b, 1); } }
+    lageAn(qFaden, l); qFaden.frustumCulled = false; qFaden.castShadow = true; sz.add(qFaden); qRing = ue * (hg ? -f.ring : f.ring); sicht();
+  };
   // Strichbild der ganzen Lampe für die technische Zeichnung, ohne die Ansicht zu verändern
   raumBild = (b, h) => {
     if (!ring || !faden || W.an || r.getContext().isContextLost()) return ''; const pos = k.position.clone(), zi = c.target.clone(), fov = k.fov, asp = k.aspect, far = k.far, st0 = stil, k0 = kante, pr = r.getPixelRatio(), gr = r.getSize(new T.Vector2()); let url = '';
@@ -862,7 +918,7 @@ async function raum() {
   // Lampe über dem Bedienfeld der Wickelhilfe zeigen
   function versatz() { const w = el.clientWidth, h = el.clientHeight, u = W.an ? $('hilfe').offsetHeight : 0; if (u) k.setViewOffset(w, h, 0, (u - 60) / 2, w, h); else k.clearViewOffset(); k.updateProjectionMatrix(); }
   new ResizeObserver(() => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; r.setSize(w, h); k.aspect = w / h; k.fov = w / h < 1 ? 33 / Math.sqrt(w / h) : 33; versatz(); male(); }).observe(el);
-  $('ganz').setAttribute('aria-pressed', true); raumFarben(); if (erg) raumNeu(); if (teile.ring) raumUmfeld(); plan_.bildSig = ''; planBald();
+  $('ganz').setAttribute('aria-pressed', true); raumFarben(); if (erg) raumNeu(); if (teile.ring) raumUmfeld(); statikZeigen(); plan_.bildSig = ''; planBald();
 }
 
 // ---------- Start ----------

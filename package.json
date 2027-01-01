@@ -1,6 +1,6 @@
 {
   "name": "rippen-generator",
-  "version": "21.0.0",
+  "version": "22.0.0",
   "private": true,
   "type": "module",
   "scripts": { "build": "node build.mjs", "start": "npx --yes serve src" },
