@@ -129,6 +129,24 @@ export const radiusBei = (a, z) => {
   for (let i = 1; i < a.length; i++) if (a[i][1] <= z) { const f = (a[i - 1][1] - z) / (a[i - 1][1] - a[i][1] || 1); return a[i - 1][0] + (a[i][0] - a[i - 1][0]) * f; }
 };
 
+// ---------- Gravierte Nummern ----------
+export const rillenNr = (s, n, i) => s.nVon === 'unten' ? n - i : i + 1;      // Anzeigenummer der Rille mit Index i
+// Ziffern als Linienzüge in einem Feld 0,6 breit und 1 hoch
+const ZIFFERN = [[[[.3, 0], [.1, .08], [0, .28], [0, .72], [.1, .92], [.3, 1], [.5, .92], [.6, .72], [.6, .28], [.5, .08], [.3, 0]]], [[[.08, .78], [.34, 1], [.34, 0]]], [[[.02, .78], [.12, .94], [.3, 1], [.5, .92], [.57, .74], [.5, .55], [0, 0], [.6, 0]]], [[[.02, .9], [.28, 1], [.5, .92], [.56, .75], [.48, .58], [.24, .53], [.5, .47], [.6, .27], [.5, .07], [.28, 0], [0, .1]]], [[[.44, 0], [.44, 1], [0, .3], [.6, .3]]], [[[.54, 1], [.1, 1], [.05, .55], [.3, .62], [.52, .53], [.6, .32], [.5, .09], [.27, 0], [0, .09]]], [[[.5, .98], [.22, .82], [.03, .5], [.02, .26], [.12, .06], [.3, 0], [.5, .07], [.6, .28], [.5, .5], [.3, .57], [.1, .48], [.02, .3]]], [[[0, 1], [.6, 1], [.22, 0]]], [[[.3, .54], [.1, .63], [.05, .8], [.13, .95], [.3, 1], [.47, .95], [.55, .8], [.5, .63], [.3, .54], [.08, .44], [0, .25], [.1, .06], [.3, 0], [.5, .06], [.6, .25], [.52, .44], [.3, .54]]], [[[.58, .7], [.5, .5], [.3, .43], [.1, .5], [0, .72], [.1, .93], [.3, 1], [.48, .94], [.58, .74], [.57, .5], [.38, .18], [.1, .02]]]];
+export const strichbreite = s => Math.max(.5, s.gH * .14);
+// Linienzüge aller Nummern, die auf den Steg unter den Rillen passen; unten = Ansicht von der Rückseite
+function nummernStriche(s, K, netto) {
+  const h = s.gH, b = strichbreite(s), oben = [], unten = [], belegt = []; let weg = 0, zahl = 0;
+  for (let i = 0; i < K.n; i++) {
+    const nr = rillenNr(s, K.n, i); if (nr !== 1 && nr % s.gJe) continue; const z = String(nr), w = (z.length * .6 + (z.length - 1) * .24) * h, [nx, nz] = K.nrm[i], ab = s.rTief + .9 + (w + b) / 2, c = [K.p[i][0] - nx * ab, K.p[i][1] - nz * ab];
+    const lage = (rx, ry, ux, uy) => (x, y) => [c[0] + rx * x + ux * y, c[1] + ry * x + uy * y], feld = lage(nx, nz, -nz, nx), m = .5, B = (w + b) / 2 + m, H = (h + b) / 2 + Math.min(m, .2), r = poly([feld(-B, -H), feld(B, -H), feld(B, H), feld(-B, H)]);
+    if (t(r.intersect(netto)).area() < r.area() - .05 || belegt.slice(-3).some(x => t(x.intersect(r)).area() > .05)) { weg++; continue; } zahl++; belegt.push(r);
+    for (const [ziel, f] of [[oben, nx >= 0 ? [nx, nz] : [-nx, -nz]], [unten, nx <= 0 ? [nx, nz] : [-nx, -nz]]]) { const u = ziel === oben ? [-f[1], f[0]] : [f[1], -f[0]], q = lage(f[0], f[1], u[0], u[1]); [...z].forEach((d, j) => ZIFFERN[+d].forEach(l => ziel.push(l.map(([x, y]) => q((x + j * .84) * h - w / 2, (y - .5) * h))))); }
+  }
+  return { oben, unten, weg, zahl };
+}
+const strichFlaeche = (l, b) => { const q = []; for (const z of l) for (let i = 1; i < z.length; i++) { const [a, c] = [z[i - 1], z[i]], d = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, x = -(c[1] - a[1]) / d * .01, y = (c[0] - a[0]) / d * .01; q.push([[a[0] - x, a[1] - y], [c[0] - x, c[1] - y], [c[0] + x, c[1] + y], [a[0] + x, a[1] + y]]); } return t(t(t(new CS(q, 'NonZero')).offset(b / 2 - .01, 'Round', 2, 16)).simplify(.01)); };
+
 // ---------- Rippe ----------
 export function rippe(s) {
   const W = [], { o, u } = halter(s), A0 = art(s), D0 = deck(s), oben = o.b, unten = u.v;
@@ -219,10 +237,15 @@ export function rippe(s) {
     const loch = (x, y0, y1, d) => t(t(t(M.Manifold.cylinder(y1 - y0, d / 2, d / 2, 24)).rotate(-90, 0, 0)).translate(x, y0, s.dicke / 2));
     flach = t(flach.subtract(t(M.Manifold.union([loch(o.m3, o.z, oben + 1, 3.4), loch(o.m3, o.z - o.d / 2 - 10.3, o.z, 2.6), loch(u.m3, unten - 1, u.z, 3.4), loch(u.m3, u.z, u.z + u.d / 2 + 10.3, 2.6)]))));
   }
+  let nummern = null;
+  if (s.gAn && K.n) {
+    nummern = nummernStriche(s, K, netto); const b = strichbreite(s), d = Math.min(s.gT, s.dicke / 4), weg = [];
+    if (nummern.oben.length) { weg.push(t(t(strichFlaeche(nummern.oben, b).extrude(d + 1)).translate(0, 0, s.dicke - d))); if (s.gSeite === 'beide') weg.push(t(t(strichFlaeche(nummern.unten, b).extrude(d + 1)).translate(0, 0, -1))); flach = t(flach.subtract(t(M.Manifold.union(weg)))); }
+  }
   const mesh = netz(flach);
   const cz = schwerpunkt(polys);
   raeumen();
-  return { polys, trag, umriss, mesh, flaeche: A, sz: cz, K, W };
+  return { polys, trag, nummern, umriss, mesh, flaeche: A, sz: cz, K, W };
 }
 const schwerpunkt = ps => { let A = 0, Z = 0; for (const p of ps) for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const c = p[j][0] * p[i][1] - p[i][0] * p[j][1]; A += c / 2; Z += (p[j][1] + p[i][1]) * c / 6; } return Z / A; };
 
@@ -399,7 +422,8 @@ export function ring(s) {                // offener Ring: Tischlampe oben, Häng
 }
 // ---------- Baukasten für eigene Teile der Lampenarten ----------
 // bauen(k => ...) liefert ein fertiges Netz. k enthält die Werkzeuge, Zwischenkörper werden automatisch freigegeben.
-export function bauen(f) { try { return netz(t(f(KASTEN).simplify(.004))); } finally { raeumen(); } }
+export function bauen(f) { try { const k = t(f(KASTEN).simplify(.004)), l = k.decompose().map(t), g = l.filter(x => x.volume() > 2); return netz(l.length > g.length && g.length ? t(M.Manifold.union(g)) : k); }       // hauchdünne Reste aus deckungsgleichen Flächen weglassen
+  finally { raeumen(); } }
 export function volumen(f) { try { return f(KASTEN).volume(); } finally { raeumen(); } }
 const KASTEN = {
   dreh: (p, n = 160) => t(poly(p).revolve(n)),                                                       // Profil [[r, z], ...] um die Achse drehen
@@ -451,9 +475,10 @@ export function stl(mesh, kopf, f = p => p) {
   return new Uint8Array(b);
 }
 export const kopfueber = h => ([x, y, z]) => [x, -y, h - z];          // Teil zum Drucken umdrehen, Oberkante h kommt aufs Bett
-export function dxf(polys) {
+export function dxf(polys, striche = []) {        // Umriss auf Ebene RIPPE, Nummern als offene Linien auf Ebene NUMMERN
   let a = '0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1009\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n';
   for (const p of polys) { a += '0\nPOLYLINE\n8\nRIPPE\n66\n1\n70\n1\n10\n0\n20\n0\n30\n0\n'; for (const q of p) a += `0\nVERTEX\n8\nRIPPE\n10\n${q[0].toFixed(4)}\n20\n${q[1].toFixed(4)}\n30\n0\n`; a += '0\nSEQEND\n8\nRIPPE\n'; }
+  for (const p of striche) { a += '0\nPOLYLINE\n8\nNUMMERN\n66\n1\n70\n0\n10\n0\n20\n0\n30\n0\n'; for (const q of p) a += `0\nVERTEX\n8\nNUMMERN\n10\n${q[0].toFixed(4)}\n20\n${q[1].toFixed(4)}\n30\n0\n`; a += '0\nSEQEND\n8\nNUMMERN\n'; }
   return a + '0\nENDSEC\n0\nEOF\n';
 }
 export function zip(dateien) {           // ohne Kompression

@@ -20,12 +20,14 @@ export const REGLER = [
   ['faden', 'kerben', 'Rillen je Rippe', 5, 160, 1, ''], ['faden', 'kordel', 'Kordelstärke', .6, 5, .1, 'mm'], ['faden', 'rTief', 'Rillentiefe', 1, 15, .1, 'mm'], ['faden', 'zug', 'Fadenzug', 30, 300, 10, 'g'], ['versatz', 'versatz', 'Versatz', 5, 95, 1, '%'],
   ['kerbe', 'kBreit', 'Breiter als Kordel', .2, 2, .1, 'mm'], ['kerbe', 'kRand', 'Abstand am Ende', 3, 40, .5, 'mm'],
   ['wolle', 'wRapport', 'Länge bis zur Wiederholung', .1, 50, .1, 'm'], ['wolle', 'wLauf', 'Lauflänge je Knäuel', 10, 1000, 5, 'm'],
+  ['nr', 'nJe', 'Jede wievielte Rille', 1, 20, 1, ''], ['nr', 'nPx', 'Textgröße Skala', 9, 40, 1, 'px'], ['nr', 'nPxA', 'Textgröße Start und Ziel', 12, 60, 1, 'px'],
+  ['grav', 'gJe', 'Jede wievielte Rille', 1, 20, 1, ''], ['grav', 'gH', 'Schrifthöhe', 2.5, 12, .5, 'mm'], ['grav', 'gT', 'Gravurtiefe', .2, 1.5, .1, 'mm'],
   ['pass', 'spiel', 'Spiel in Schlitzen', .1, .8, .05, 'mm'],
   ['bett', 'bettX', 'Breite', 100, 1000, 1, 'mm'], ['bett', 'bettY', 'Tiefe', 100, 1000, 1, 'mm'], ['bett', 'bettZ', 'Bauhöhe', 100, 1000, 1, 'mm']];
 for (const a of G.ARTEN) for (const e of a.eigene || []) if (!REGLER.some(r => r[1] === e[1])) REGLER.push(e.slice(0, 7));       // zusätzliche Regler der Lampenarten
 
 export const START = { v: 2, stand: 1, typ: 'tisch', tpl: 'tulpe', a: 0, b: 0, bauch: 0, anzahl: 6, dicke: 9, band: 18.5, hoehe: 184.5, breite: 118, rahmen: 212, ecken: 0, fenster: true, strebe: false, deckH: 140, oD: 148, oI: 94, oH: 5, oL: 0, uD: 148, uI: 94, uH: 5, uL: 0, schraubH: true, schraubT: false, oForm: 'rund', uForm: 'rund', lForm: 'lang', lTeilung: 'gleich', lEinheit: 'grad', lVersetzt: false, lMass: 'breite', lGleich: true, lStegU: 6, lStegP: 4, lStegR: 17, lBreite: 6, lInnen: 8.5, lAussen: 21, lReihen: 1, lSteg: 4, lAnzahl: 12, lProFeld: 2, lGrad: 30, lDreh: 15, lPaket: 1, lPgrad: 10, lPmm: 9, birneD: 60, birneL: 112, kerben: 62, kordel: 1.5, rTief: 2.6, kBreit: .7, kRand: 5, muster: 'kreuz', versatz: 50, zug: 100, spiel: .4, fassung: 41, kabel: 7, bett: '250x220', bettX: 250, bettY: 220, bettZ: 250 };
-Object.assign(START, garnStart);
+Object.assign(START, garnStart, { nArt: 'skala', nJe: 5, nPx: 16, nPxA: 25, nVon: 'oben', nAlle: false, nRip: true, gAn: false, gJe: 5, gH: 4, gT: .4, gSeite: 'oben' });
 for (const a of G.ARTEN) for (const e of a.eigene || []) START[e[1]] ??= e[7];
 { const f = G.vorlage('tulpe', 0, 0); START.punkte = f.punkte; START.zu = f.zu; }
 
@@ -33,7 +35,7 @@ export const BETTEN = [['250x220', 'CORE One, 250 × 220 × 270', 270], ['300x30
 export const bettMass = s => s.bett === 'ohne' ? [Infinity, Infinity, Infinity] : s.bett === 'eigen' ? [s.bettX, s.bettY, s.bettZ] : [...s.bett.split('x').map(Number), BETTEN.find(b => b[0] === s.bett)[2]];
 export const BIRNEN = [['60x112', 'Standard A60 (60 × 112)'], ['45x84', 'Tropfen G45 (45 × 84)'], ['35x105', 'Kerze C35 (35 × 105)'], ['80x120', 'Globe G80 (80 × 120)'], ['95x140', 'Globe G95 (95 × 140)'], ['125x178', 'Globe G125 (125 × 178)'], ['eigen', 'Eigenes Maß']];
 const KONTUR = ['rund', 'eckig', 'stern'];
-export const WAHL = { oForm: KONTUR, uForm: KONTUR, lForm: G.LOCHFORMEN.map(x => x[0]), lTeilung: ['gleich', 'grad', 'feld'], lEinheit: ['grad', 'mm'], lMass: ['breite', 'steg'] };
+export const WAHL = { oForm: KONTUR, uForm: KONTUR, lForm: G.LOCHFORMEN.map(x => x[0]), lTeilung: ['gleich', 'grad', 'feld'], lEinheit: ['grad', 'mm'], lMass: ['breite', 'steg'], nArt: ['skala', 'akt', 'aus'], nVon: ['oben', 'unten'], gSeite: ['oben', 'beide'] };
 
 export const EX = { format: 'stl', anordnung: 'einzeln', aus: {}, fuell: {}, waende: 4, schicht: .2, preisPLA: 15, preisPETG: 15, schrumpfPLA: 0, schrumpfPETG: 0, abstand: 5, probe: false, dxf: true, json: true, txt: true, csv: true, name: '' };
 export const EXGRENZEN = { waende: [2, 8], schicht: [.05, .4], preisPLA: [0, 200], preisPETG: [0, 200], schrumpfPLA: [0, 3], schrumpfPETG: [0, 3], abstand: [2, 20] };
@@ -63,7 +65,7 @@ export const neuerStand = id => { const s = structuredClone(START); s.ex = struc
 export function saeubern(o) {                                // geladene Daten nie ungeprüft übernehmen
   const s = structuredClone(START); s.ex = exSaeubern(o?.ex); if (!o || typeof o !== 'object') return s;
   if (G.ARTEN.some(a => a.id === o.typ)) s.typ = o.typ; Object.assign(s, G.art(s).start);
-  for (const [, k, , , , st] of REGLER) if (k !== 'a' && k !== 'b' && Number.isFinite(o[k])) { const [a, b] = grenze(k, s); s[k] = Math.min(b, Math.max(a, o[k])); if (st === 1 && ['anzahl', 'kerben', 'staebe', 'lReihen', 'lAnzahl', 'lProFeld', 'lPaket'].includes(k)) s[k] = Math.round(s[k]); }
+  for (const [, k, , , , st] of REGLER) if (k !== 'a' && k !== 'b' && Number.isFinite(o[k])) { const [a, b] = grenze(k, s); s[k] = Math.min(b, Math.max(a, o[k])); if (st === 1 && ['anzahl', 'kerben', 'staebe', 'lReihen', 'lAnzahl', 'lProFeld', 'lPaket', 'nJe', 'gJe'].includes(k)) s[k] = Math.round(s[k]); }
   if (o.merk && typeof o.merk === 'object') { s.merk = {}; for (const g of new Set(G.ARTEN.map(a => a.gruppe))) if (o.merk[g]) { s.merk[g] = {}; for (const k of MASSE) if (Number.isFinite(o.merk[g][k])) s.merk[g][k] = o.merk[g][k]; } }
   if (!Number.isFinite(o.rTief)) s.rTief = +(s.kordel + (Number.isFinite(o.kTief) ? Math.min(3, Math.max(.3, o.kTief)) : 1.1)).toFixed(1);       // Stände vor V14
   if (!Number.isFinite(o.rahmen)) s.rahmen = Math.round(s.hoehe + 27.5);          // Stände vor V6
@@ -74,7 +76,7 @@ export function saeubern(o) {                                // geladene Daten n
   if (o.ringform === 'eckig') s.oForm = s.uForm = 'eckig';
   for (const k in WAHL) if (WAHL[k].includes(o[k])) s[k] = o[k]; s.lVersetzt = o.lVersetzt === true; s.lGleich = o.lGleich !== false; s.schraubH = o.schraubH !== false; s.schraubT = o.schraubT === true;
   if (['kreuz', 'parallel', 'versetzt'].includes(o.muster)) s.muster = o.muster;
-  garnSaeubern(s, o);
+  garnSaeubern(s, o); s.nAlle = o.nAlle === true; s.nRip = o.nRip !== false; s.gAn = o.gAn === true;
   if (BETTEN.some(x => x[0] === o.bett)) s.bett = o.bett;
   s.fenster = o.fenster !== false; s.strebe = o.strebe === true; s.zu = !!o.zu;
   if (Array.isArray(o.punkte) && o.punkte.length > 1 && o.punkte.length < 400 && o.punkte.every(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) < 9 && Math.abs(p[1]) < 9)) s.punkte = o.punkte.map(p => [p[0], p[1], p[2] ? 1 : 0]);
