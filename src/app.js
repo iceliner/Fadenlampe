@@ -493,10 +493,10 @@ async function umziehen(ort) {                                 // früher nur im
 }
 
 // ---------- Wickelhilfe ----------
-const W = { an: false, pos: 0, folge: null, spielt: 0, sig: '', zeige: null };       // pos = fertige Fadenstücke, beim Abspielen mit Bruchteil
+const W = { an: false, pos: 0, folge: null, spielt: 0, sig: '', zeige: null, wahl: null, spur: [] };       // pos = fertige Fadenstücke, beim Abspielen mit Bruchteil
 const wsig = () => [S.anzahl, S.muster, S.versatz, erg?.K.n, S.typ].join();
 function wickelNeu() {
-  if (!erg?.K.n) return; W.folge = G.wickelfolge(S, erg.K); const n = W.folge.schritte.length, sig = wsig();
+  if (!erg?.K.n) return; W.wahl = null; W.folge = G.wickelfolge(S, erg.K); const n = W.folge.schritte.length, sig = wsig();
   if (sig !== W.sig) { W.sig = sig; W.pos = 0; try { const m = JSON.parse(localStorage.getItem('rippen-wickeln')); if (m?.sig === sig && m.pos > 0 && m.pos <= n) W.pos = Math.floor(m.pos); } catch {} }
   W.pos = Math.min(W.pos, n); $('w-pos').max = n; wickelZeigen();
 }
@@ -511,15 +511,26 @@ function wickelZeigen() {
     else if (y.start) t += w ? (y.kordel !== x.kordel ? `. ${name(x.kordel)} hinter Rippe 1 zu Rille ${nr(w.von)} legen und parken, weiter mit ${name(y.kordel)}.` : `. Dann hinter Rippe 1 weiter zu Rille ${nr(w.von)}.`) : `. ${name(x.kordel)} ist fertig, jetzt ${name(y.kordel)}.`;
     $('w-text').innerHTML = t;
   }
+  if (W.wahl != null && W.wahl >= j) W.wahl = null;
   const c = x || f.schritte[0], je = f.je.map((g, i) => { let m = 0; for (let q = j - 1; q >= 0; q--) if (f.schritte[q].kordel === i) { m = f.schritte[q].meter; break; } return g - m; });
-  $('w-info').textContent = `${kn ? name(c.kordel) + ' · ' : ''}Runde ${c.runde} von ${f.runden} · Schritt ${j} von ${N} · Rest ${kn ? `A ${de(je[0], 1)} m, B ${de(je[1], 1)} m` : `${de(je[0], 1)} m`} · Rillen von ${S.nVon} gezählt`;
+  $('w-info').textContent = `${kn ? name(c.kordel) + ' · ' : ''}Runde ${c.runde} von ${f.runden} · Schritt ${j} von ${N} · Rest ${kn ? `A ${de(je[0], 1)} m, B ${de(je[1], 1)} m` : `${de(je[0], 1)} m`} · Rillen von ${S.nVon} gezählt · Faden anklicken zum Prüfen`;
+  pruefwegZeigen(nr, name);
   W.zeige?.();
 }
-function wickelZu(p, halt = true) { if (halt) spielen(false); W.pos = Math.max(0, Math.min(W.folge?.schritte.length || 0, p)); wickelZeigen(); wickelMerken(); }
+// Einen Faden prüfen: der angeklickte Faden und sein Weg auf derselben Kordel bis x m zurück, ältester zuerst
+function pruefwegZeigen(nr, name) {
+  const f = W.folge.schritte, an = W.wahl != null; $('w-knopf').hidden = an; $('w-pruef').hidden = !an; W.spur = []; if (!an) return;
+  const x = f[W.wahl], weit = Math.max(.1, $('w-weg').valueAsNumber || 1); for (let i = W.wahl; i >= 0; i--) if (f[i].kordel === x.kordel) { if (x.meter - f[i].meter >= weit) break; W.spur.unshift(i); }
+  $('w-text').innerHTML = `Rippe ${x.rippe + 1}, <mark class="wahl">Rille ${nr(x.von)}</mark> → Rippe ${x.ziel + 1}, <mark class="wahl">Rille ${nr(x.nach)}</mark>`;
+  $('w-info').textContent = `${name(x.kordel)} · Runde ${x.runde} · Schritt ${W.wahl + 1} von ${f.length} · bei ${de(x.meter, 1)} m · Weg (Rippe/Rille): ${W.spur.map(i => `${f[i].rippe + 1}/${nr(f[i].von)}`).join(' → ')} → ${x.ziel + 1}/${nr(x.nach)}`;
+}
+function waehle(i) { spielen(false); W.wahl = i; wickelZeigen(); }
+$('w-weg').oninput = () => wickelZeigen(); $('w-frei').onclick = () => waehle(null); $('w-hin').onclick = () => wickelZu(W.wahl + 1);
+function wickelZu(p, halt = true) { W.wahl = null; if (halt) spielen(false); W.pos = Math.max(0, Math.min(W.folge?.schritte.length || 0, p)); wickelZeigen(); wickelMerken(); }
 const wickelMerken = () => { try { localStorage.setItem('rippen-wickeln', JSON.stringify({ sig: W.sig, pos: Math.floor(W.pos) })); } catch {} };
 function spielen(an) {
   cancelAnimationFrame(W.spielt); W.spielt = 0; $('w-spiel').textContent = an ? 'Pause' : 'Abspielen'; if (!an) { if (W.pos % 1) { W.pos = Math.ceil(W.pos); wickelZeigen(); } wickelMerken(); return; }
-  if (W.pos >= W.folge.schritte.length) W.pos = 0; let t0 = performance.now();
+  W.wahl = null; if (W.pos >= W.folge.schritte.length) W.pos = 0; let t0 = performance.now();
   const lauf = t => { W.pos = Math.min(W.folge.schritte.length, W.pos + Math.min(100, t - t0) / 1000 * +$('w-tempo').value); t0 = t; wickelZeigen(); if (W.pos >= W.folge.schritte.length) spielen(false); else W.spielt = requestAnimationFrame(lauf); };
   W.spielt = requestAnimationFrame(lauf);
 }
@@ -531,7 +542,7 @@ for (const i of ['w-nah', 'w-fern']) { try { const v = localStorage.getItem('rip
 $('w-nah').disabled = $('w-fern').value === 'normal';
 addEventListener('keydown', e => {
   if (!W.an || e.ctrlKey || e.metaKey || /INPUT|SELECT|BUTTON/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
-  if (e.key === 'ArrowRight') $('w-v').click(); else if (e.key === 'ArrowLeft') $('w-z').click(); else if (e.key === ' ') $('w-spiel').click(); else return; e.preventDefault();
+  if (e.key === 'Escape' && W.wahl != null) waehle(null); else if (e.key === 'ArrowRight') $('w-v').click(); else if (e.key === 'ArrowLeft') $('w-z').click(); else if (e.key === ' ') $('w-spiel').click(); else return; e.preventDefault();
 });
 
 // ---------- 3D ----------
@@ -568,7 +579,7 @@ async function raum() {
     garnU.uWdh.value = S.wRapport; male();
   };
   let gravur = null; const tinte = new T.MeshBasicMaterial({ color: '#3a2212', side: T.DoubleSide });
-  let rippen = [], ring = null, koerper = [], rohr = null, faden = null; const zyl = new T.CylinderGeometry(1, 1, 1, 6, 1, true).rotateX(Math.PI / 2);
+  let rippen = [], ring = null, koerper = [], rohr = null, faden = null; const zyl = new T.CylinderGeometry(1, 1, 1, 8, 1).rotateX(Math.PI / 2);
   const an = i => $(i).getAttribute('aria-pressed') === 'true';
   let ausst = 0; const male = () => { if (!ausst) ausst = requestAnimationFrame(() => { ausst = 0; const tief = (c.target.z - k.position.z) / Math.max(1, k.position.distanceTo(c.target)); unten.intensity = Math.max(0, Math.min(1, tief * 2.5)) * 1.3; unten.position.copy(k.position); unten.target.position.copy(c.target); wand.visible = !W.an && tief < .15; r.render(sz, k); }); };
   c.addEventListener('change', male);
@@ -589,44 +600,81 @@ async function raum() {
   el.abstand = abstand;
   // Wickelhilfe: eigene Fäden in Wickelreihenfolge, Rippennummern und Fadenspitze
   let wick = null, grund = null, lagen = [], schild = [], drehe = 0; const wickMat = new T.MeshBasicMaterial({ color: '#fff', toneMapped: false }), lageAn = (m, l) => { m.geometry = zyl.clone(); m.geometry.setAttribute('aLage', new T.InstancedBufferAttribute(l, 2)); }; garnShader(wickMat, wickU);
-  const WEISS = new T.Color('#fff'), FARBE = { garn: new T.Color('#cdbb9c'), rot: new T.Color('#ff2a1a'), a: new T.Color('#ff3b2a'), b: new T.Color('#3f93ff') };
+  // Verlauf an den Rippen: durch jede Rille und beim Rundenwechsel hinter Rippe 1 zur nächsten Rille. [Schritt, von, bis]
+  const innenTeile = f => {
+    const K = erg.K, da = 2 * Math.PI / S.anzahl, h = S.dicke / 2 + .5, ort = (r, i, y) => { const c = Math.cos(r * da), s = Math.sin(r * da), x = K.F[i][0]; return new T.Vector3(x * c - y * s, x * s + y * c, K.F[i][1]); }, l = [], letzt = {};
+    f.forEach((x, i) => { const q = letzt[x.kordel]; if (x.start && q) l.push([i, ort(0, q.nach, -h), ort(0, x.von, -h)]); l.push([i, ort(x.rippe, x.von, -h), ort(x.rippe, x.von, h)]); letzt[x.kordel] = x; }); return l;
+  };
+  const legO = new T.Object3D(), legZ = new T.Vector3(0, 0, 1), legD = new T.Vector3();
+  const legen = (m, i, a, b, w) => { legD.copy(b).sub(a); const l = legD.length() || .01; legO.position.copy(a).addScaledVector(legD, .5); legO.quaternion.setFromUnitVectors(legZ, legD.divideScalar(l)); legO.scale.set(S.kordel / 2 * w, S.kordel / 2 * w, w ? l + S.kordel * .6 : 0); legO.updateMatrix(); m.setMatrixAt(i, legO.matrix); };
+  const innenNetz = (mat, f) => { const teile = innenTeile(f), m = new T.InstancedMesh(zyl, mat, Math.max(1, teile.length)), l = new Float32Array(teile.length * 2); teile.forEach(([i, a, b], q) => { l[2 * q] = f[i].meter - f[i].stueck; l[2 * q + 1] = S.dicke / 1000; legen(m, q, a, b, 1); }); lageAn(m, l); m.userData.teile = teile; m.castShadow = true; m.frustumCulled = false; return m; };
+  let innen = null, fadenInnen = null;
+  const WEISS = new T.Color('#fff'), FARBE = { garn: new T.Color('#cdbb9c'), rot: new T.Color('#ff2a1a'), a: new T.Color('#ff3b2a'), b: new T.Color('#3f93ff'), wahl: new T.Color('#1377ff'), spur: new T.Color('#8fd0ff') };
   const spitze = new T.Mesh(new T.SphereGeometry(4.2, 20, 14), new T.MeshBasicMaterial({ color: '#ffd21f' })); spitze.visible = false; sz.add(spitze);
   const nummer = i => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#f3d9a4'; x.beginPath(); x.arc(48, 48, 44, 0, 7); x.fill(); x.fillStyle = '#2a1a10'; x.font = '700 56px Barlow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(i + 1, 48, 52); const m = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false })); m.scale.setScalar(24); m.renderOrder = 9; return m; };
   // Rillennummern neben der Rippenkante: aktuelle groß und farbig, dazu eine Skala an beiden Rippen
   const bilder = new Map(), zettel = new T.Group(); let zettelSig = ''; sz.add(zettel);
   const textBild = (text, art) => {
     const key = art + text; if (bilder.has(key)) return bilder.get(key); const c = document.createElement('canvas'), x = c.getContext('2d'), h = 104, f = '700 75px Barlow, sans-serif'; x.font = f; const w = Math.max(h, Math.ceil(x.measureText(text).width) + 42); c.width = w; c.height = h; x.font = f; x.textAlign = 'center'; x.textBaseline = 'middle';
-    if (art !== 'skala') { x.fillStyle = art === 'von' ? '#ffd21f' : '#ff2a1a'; x.beginPath(); x.roundRect(1, 1, w - 2, h - 2, 26); x.fill(); } else { x.strokeStyle = '#2a1a10'; x.lineWidth = 13; x.lineJoin = 'round'; x.strokeText(text, w / 2, h / 2 + 6); }
-    x.fillStyle = art === 'von' ? '#2a1a10' : art === 'nach' ? '#fff' : '#f8eada'; x.fillText(text, w / 2, h / 2 + 6); const b = new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false }); b.userData.w = w / h; b.map.colorSpace = T.SRGBColorSpace; b.toneMapped = false; bilder.set(key, b); return b;
+    if (art !== 'skala') { x.fillStyle = { von: '#ffd21f', wahl: '#1377ff', spur: '#bfe3ff' }[art] || '#ff2a1a'; x.beginPath(); x.roundRect(1, 1, w - 2, h - 2, 26); x.fill(); } else { x.strokeStyle = '#2a1a10'; x.lineWidth = 13; x.lineJoin = 'round'; x.strokeText(text, w / 2, h / 2 + 6); }
+    x.fillStyle = { von: '#2a1a10', nach: '#fff', wahl: '#fff', spur: '#0c2f57' }[art] || '#f8eada'; x.fillText(text, w / 2, h / 2 + 6); const b = new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false }); b.userData.w = w / h; b.map.colorSpace = T.SRGBColorSpace; b.toneMapped = false; bilder.set(key, b); return b;
   };
   const nummern = x => {
-    const art = S.nArt, K = erg.K, mm = 2 * k.position.distanceTo(c.target) * Math.tan(k.fov * Math.PI / 360) / Math.max(1, el.clientHeight), stufe = Math.round(Math.log(mm) * 8), px = Math.exp(stufe / 8), gross = S.nPxA * px, sig = [art, x?.rippe, x?.von, x?.nach, x?.ziel, K.n, K.teilung, stufe, S.nJe, S.nPx, S.nPxA, S.nVon, S.nAlle, S.anzahl].join(); if (sig === zettelSig && zettel.userData.K === K) return; zettelSig = sig; zettel.userData.K = K; zettel.clear(); if (!x || art === 'aus') return;
-    const setze = (rippe, i, stil, h, ab) => { const w = rippe * 2 * Math.PI / S.anzahl, m = textBild(String(G.rillenNr(S, K.n, i)), stil), q = new T.Sprite(m), r = K.p[i][0] + K.nrm[i][0] * ab; q.scale.set(h * m.userData.w, h, 1); q.position.set(Math.cos(w) * r, Math.sin(w) * r, K.p[i][1] + K.nrm[i][1] * ab); q.renderOrder = stil === 'skala' ? 10 : 12; zettel.add(q); };
+    const art = S.nArt, K = erg.K, mm = 2 * k.position.distanceTo(c.target) * Math.tan(k.fov * Math.PI / 360) / Math.max(1, el.clientHeight), stufe = Math.round(Math.log(mm) * 8), px = Math.exp(stufe / 8), gross = S.nPxA * px, sig = [art, x?.rippe, x?.von, x?.nach, x?.ziel, K.n, K.teilung, stufe, S.nJe, S.nPx, S.nPxA, S.nVon, S.nAlle, S.anzahl, W.wahl, W.spur.length].join(); if (sig === zettelSig && zettel.userData.K === K) return; zettelSig = sig; zettel.userData.K = K; zettel.clear(); if (!x || (art === 'aus' && W.wahl == null)) return;
+    const setze = (rippe, i, stil, h, ab, text) => { const w = rippe * 2 * Math.PI / S.anzahl, m = textBild(text ?? String(G.rillenNr(S, K.n, i)), stil), q = new T.Sprite(m), r = K.p[i][0] + K.nrm[i][0] * ab; q.scale.set(h * m.userData.w, h, 1); q.position.set(Math.cos(w) * r, Math.sin(w) * r, K.p[i][1] + K.nrm[i][1] * ab); q.renderOrder = stil === 'skala' ? 10 : 12; zettel.add(q); };
+    if (W.wahl != null) {                                     // geprüfter Faden: an jeder durchlaufenen Rippe „Rippe/Rille“
+      const f = W.folge.schritte, h = Math.max(15, S.nPxA * .8) * px, z = f[W.wahl], rillen = Array.from({ length: S.anzahl }, () => new Set());
+      for (const i of W.spur) { rillen[f[i].rippe].add(f[i].von); rillen[f[i].ziel].add(f[i].nach); }
+      rillen.forEach((m, rippe) => {                          // dicht liegende Rillen in einem Schild zusammenfassen
+        const selbst = [[z.rippe, z.von], [z.ziel, z.nach]].filter(q => q[0] === rippe).map(q => q[1]), l = [...m].filter(i => !selbst.includes(i)).sort((a, b) => a - b), gr = []; for (const i of l) { const g = gr.at(-1); if (g && (i - g.at(-1)) * K.teilung < h * 1.15) g.push(i); else gr.push([i]); }
+        for (const g of gr) { const n = g.map(i => G.rillenNr(S, K.n, i)), a = Math.min(...n), b = Math.max(...n), mitte = g[g.length >> 1], eng = selbst.some(i => Math.abs(i - mitte) * K.teilung < h * 1.2); setze(rippe, mitte, 'spur', h * .9, h * (eng ? 2.1 : .95), `${rippe + 1}/${a === b ? a : b - a === n.length - 1 ? `${a}–${b}` : [...n].sort((x, y) => x - y).join('·')}`); }
+      });
+      setze(z.rippe, z.von, 'wahl', h, h * .95, `${z.rippe + 1}/${G.rillenNr(S, K.n, z.von)}`); setze(z.ziel, z.nach, 'wahl', h, h * .95, `${z.ziel + 1}/${G.rillenNr(S, K.n, z.nach)}`); return;
+    }
     const je = art === 'skala' ? S.nJe : 0, h = S.nPx * px, spalten = Math.min(2, Math.max(1, Math.ceil(h * .8 / (K.teilung * Math.max(1, je))))), takt = Math.max(1, Math.ceil(h * .8 / (K.teilung * Math.max(1, je) * spalten)));      // eng stehende Nummern auf Spalten verteilen
     if (je) for (const [rippe, akt] of S.nAlle ? Array.from({ length: S.anzahl }, (_, r) => [r, r === x.rippe ? x.von : r === x.ziel ? x.nach : -99]) : [[x.rippe, x.von], [x.ziel, x.nach]]) for (let i = 0; i < K.n; i++) if ((G.rillenNr(S, K.n, i) === 1 || G.rillenNr(S, K.n, i) % (je * takt) === 0) && Math.abs(i - akt) * K.teilung > gross * .75) setze(rippe, i, 'skala', h, h * .8 + (Math.floor(G.rillenNr(S, K.n, i) / (je * takt)) % spalten) * h * 1.35);
     setze(x.rippe, x.von, 'von', gross, gross * .95); setze(x.ziel, x.nach, 'nach', gross, gross * .95);
   };
   c.addEventListener('change', () => { if (W.an && W.folge) { const f = W.folge.schritte; nummern(f[Math.ceil(W.pos - 1e-9) - 1] || f[0]); } });
+  // Rippennummern: sonst alle, beim Prüfen nur die durchlaufenen Rippen
+  function schilderZeigen() { const auf = W.wahl == null ? null : new Set(W.spur.flatMap(i => [W.folge.schritte[i].rippe, W.folge.schritte[i].ziel])); schild.forEach((x, i) => { x.visible = W.an && !an('einzeln') && (auf ? auf.has(i) : S.nRip); }); }
+  // Faden anklicken: nächster Faden am Zeiger, vorn liegende zuerst; erneutes Klicken an derselben Stelle nimmt den nächsten dahinter
+  let druck = null, zuletzt = null; const zeiger = new Set();
+  r.domElement.addEventListener('pointerdown', e => { zeiger.add(e.pointerId); druck = zeiger.size > 1 || e.button ? null : [e.clientX, e.clientY, performance.now()]; });
+  for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => zeiger.delete(e.pointerId));
+  r.domElement.addEventListener('pointerup', e => {
+    const d = druck; druck = null; if (!d || !W.an || !wick || an('einzeln') || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 6 || performance.now() - d[2] > 600) return;
+    const b = r.domElement.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top, weit = e.pointerType === 'touch' ? 18 : 9, treffer = [], a = new T.Vector3(), c2 = new T.Vector3(), bild = v => [(v.x + 1) / 2 * b.width, (1 - v.y) / 2 * b.height];
+    for (let i = 0; i < wick.count; i++) { if (!wick.instanceMatrix.array[i * 16 + 15] || Math.abs(wick.instanceMatrix.array[i * 16 + 10]) + Math.abs(wick.instanceMatrix.array[i * 16 + 9]) + Math.abs(wick.instanceMatrix.array[i * 16 + 8]) < 1e-6) continue;
+      a.copy(lagen[i][0]).project(k); c2.copy(lagen[i][1]).project(k); if (a.z > 1 || c2.z > 1) continue; const p = bild(a), q = bild(c2), x = q[0] - p[0], y = q[1] - p[1], t = Math.max(0, Math.min(1, ((mx - p[0]) * x + (my - p[1]) * y) / (x * x + y * y || 1))), s = Math.hypot(p[0] + x * t - mx, p[1] + y * t - my); if (s <= weit) treffer.push([i, s, a.z + (c2.z - a.z) * t]); }
+    if (!treffer.length) { if (W.wahl != null) waehle(null); zuletzt = null; return; }
+    const min = Math.min(...treffer.map(q => q[1])), nah = treffer.filter(q => q[1] <= min + 2.5).sort((p, q) => p[2] - q[2]), rest = treffer.filter(q => !nah.includes(q)).sort((p, q) => p[1] - q[1]), liste = [...nah, ...rest].map(q => q[0]);
+    const gleich = zuletzt && W.wahl != null && Math.hypot(zuletzt[0] - mx, zuletzt[1] - my) < 5, pos = gleich ? liste.indexOf(W.wahl) : -1; zuletzt = [mx, my]; waehle(liste[(pos + 1) % liste.length]);
+  });
   const wickBauen = () => {
-    if (wick) { sz.remove(wick); wick.geometry.dispose(); wick.dispose(); wick = null; } for (const x of schild) { sz.remove(x); x.material.map.dispose(); x.material.dispose(); } schild = []; if (!W.an || !W.folge) return;
+    if (wick) { for (const m of [wick, innen]) { sz.remove(m); m.geometry.dispose(); m.dispose(); } wick = innen = null; } for (const x of schild) { sz.remove(x); x.material.map.dispose(); x.material.dispose(); } schild = []; if (!W.an || !W.folge) return;
     const K = erg.K, da = 2 * Math.PI / S.anzahl, f = Array.from({ length: K.n }, (_, i) => G.feld(S, K, i).map(p => new T.Vector3(...p))), z = new T.Vector3(0, 0, 1);
     lagen = W.folge.schritte.map(x => { const a = f[x.von][0].clone().applyAxisAngle(z, x.rippe * da), b = f[x.von][1].clone().applyAxisAngle(z, x.rippe * da); return [a, b]; });
     wick = new T.InstancedMesh(zyl, wickMat, lagen.length); { const l = new Float32Array(lagen.length * 2); W.folge.schritte.forEach((x, i) => { l[2 * i] = x.meter - x.stueck; l[2 * i + 1] = x.stueck; }); lageAn(wick, l); } wick.castShadow = true; wick.frustumCulled = false; const o = new T.Object3D();
     lagen.forEach(([a, b], i) => { const d = b.clone().sub(a), l = d.length(); o.position.copy(a).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(z, d.divideScalar(l)); o.scale.set(S.kordel / 2, S.kordel / 2, l); o.updateMatrix(); wick.setMatrixAt(i, o.matrix); wick.setColorAt(i, FARBE.garn); }); grund = wick.instanceMatrix.array.slice();
-    sz.add(wick); wick.userData.teil = -1;
+    sz.add(wick); wick.userData.teil = -1; innen = innenNetz(wickMat, W.folge.schritte); innen.userData.teile.forEach((_, q) => innen.setColorAt(q, FARBE.garn)); sz.add(innen);
     const x = Math.max(...erg.umriss.map(p => p[0])), top = Math.max(...erg.umriss.map(p => p[1])); for (let i = 0; i < S.anzahl; i++) { const m = nummer(i); m.position.set(Math.cos(i * da) * x * .8, Math.sin(i * da) * x * .8, top + 16); sz.add(m); schild.push(m); }
   };
   const breiteSetzen = (i, w) => { const m = wick.instanceMatrix.array, o = i * 16; for (let q = 0; q < 6; q++) m[o + (q < 3 ? q : q + 1)] = grund[o + (q < 3 ? q : q + 1)] * w; if (!w) for (let q = 8; q < 11; q++) m[o + q] = 0; else for (let q = 8; q < 11; q++) m[o + q] = grund[o + q]; };     // Fadenstärke je Stück ändern
-  const setzeTeil = (i, teil) => { const [a, b] = lagen[i], z = new T.Vector3(0, 0, 1), o = new T.Object3D(), d = b.clone().sub(a), l = d.length(); o.position.copy(a).addScaledVector(d, teil / 2); o.quaternion.setFromUnitVectors(z, d.clone().divideScalar(l)); const u = i === Math.ceil(W.pos) - 1 ? 1.9 : 1; o.scale.set(S.kordel / 2 * u, S.kordel / 2 * u, Math.max(.01, l * teil)); o.updateMatrix(); wick.setMatrixAt(i, o.matrix); return a.clone().addScaledVector(d, teil); };
+  const staerke = i => W.wahl == null ? null : i === W.wahl ? 2.2 : W.spur.includes(i) ? 1.5 : .28;
+  const setzeTeil = (i, teil) => { const [a, b] = lagen[i], z = new T.Vector3(0, 0, 1), o = new T.Object3D(), d = b.clone().sub(a), l = d.length(); o.position.copy(a).addScaledVector(d, teil / 2); o.quaternion.setFromUnitVectors(z, d.clone().divideScalar(l)); const u = i === Math.ceil(W.pos) - 1 ? staerke(i) ?? 1.9 : 1; o.scale.set(S.kordel / 2 * u, S.kordel / 2 * u, Math.max(.01, l * teil)); o.updateMatrix(); wick.setMatrixAt(i, o.matrix); return a.clone().addScaledVector(d, teil); };
   W.zeige = () => {
     if (!wick || !W.an) return; const f = W.folge.schritte, j = Math.ceil(W.pos - 1e-9), art = $('w-farbe').value, akt = f[j - 1], teil = j ? W.pos - (j - 1) : 0;
-    wickU.uAn.value = art === 'wolle' ? 1 : 0; wick.count = j; const alt = wick.userData.teil; if (alt >= 0 && alt < lagen.length && alt !== j - 1) setzeTeil(alt, 1);
+    wickU.uAn.value = art === 'wolle' && W.wahl == null ? 1 : 0; wick.count = j; const alt = wick.userData.teil; if (alt >= 0 && alt < lagen.length && alt !== j - 1) setzeTeil(alt, 1);
     if (j) { spitze.position.copy(setzeTeil(j - 1, teil)); wick.userData.teil = j - 1; } 
     const nah = Math.max(0, $('w-nah').valueAsNumber || 0), fern = $('w-fern').value, da = j ? f[j - 1].gesamt - (1 - teil) * (f[j - 1].gesamt - (f[j - 2]?.gesamt || 0)) : 0;
-    for (let i = 0; i < j - 1; i++) breiteSetzen(i, fern === 'normal' || da - f[i].gesamt <= nah ? 1 : fern === 'duenn' ? .28 : 0);
-    for (let i = 0; i < j; i++) { const x = f[i]; wick.setColorAt(i, art === 'wolle' ? WEISS : art === 'kordel' ? (x.kordel ? FARBE.b : FARBE.a) : art === 'erste' ? (x.runde === 1 ? FARBE.rot : FARBE.garn) : x.runde === akt.runde ? FARBE.rot : FARBE.garn); } wick.instanceColor.needsUpdate = wick.instanceMatrix.needsUpdate = true;
-    spitze.visible = !!j && !an('einzeln'); nummern(akt || f[0]);
-    if (an('w-folgt')) { const w0 = Math.PI * 2 / S.anzahl, x = akt || f[0], ziel = (x.rippe + (W.spielt ? .3 + .4 * teil : .5)) * w0; dreheZu(ziel); }
+    const breite = i => W.wahl != null ? (fern === 'weg' && staerke(i) < 1 ? 0 : staerke(i)) : i === j - 1 ? 1.9 : fern === 'normal' || da - f[i].gesamt <= nah ? 1 : fern === 'duenn' ? .28 : 0;
+    const farbe = i => { const x = f[i]; return W.wahl != null ? (i === W.wahl ? FARBE.wahl : W.spur.includes(i) ? FARBE.spur : FARBE.garn) : art === 'wolle' ? WEISS : art === 'kordel' ? (x.kordel ? FARBE.b : FARBE.a) : art === 'erste' ? (x.runde === 1 ? FARBE.rot : FARBE.garn) : x.runde === akt.runde ? FARBE.rot : FARBE.garn; };
+    for (let i = 0; i < j - 1; i++) breiteSetzen(i, breite(i)); for (let i = 0; i < j; i++) wick.setColorAt(i, farbe(i));
+    innen.userData.teile.forEach(([i, a, b], q) => { legen(innen, q, a, b, i < j ? Math.min(1.35, breite(i)) : 0); if (i < j) innen.setColorAt(q, farbe(i)); }); innen.instanceMatrix.needsUpdate = true; if (innen.instanceColor) innen.instanceColor.needsUpdate = true;
+    wick.instanceColor.needsUpdate = wick.instanceMatrix.needsUpdate = true;
+    spitze.visible = !!j && !an('einzeln') && W.wahl == null; schilderZeigen(); nummern(akt || f[0]);
+    if (an('w-folgt') && W.wahl == null) { const w0 = Math.PI * 2 / S.anzahl, x = akt || f[0], ziel = (x.rippe + (W.spielt ? .3 + .4 * teil : .5)) * w0; dreheZu(ziel); }
     male();
   };
   const dreheZu = ziel => {                                    // Kamera um die Lampe führen, Höhe und Abstand bleiben
@@ -644,7 +692,7 @@ async function raum() {
   const sicht = () => {
     $('r-info').hidden = !an('infos') || W.an;
     const e = an('einzeln'), l = an('licht') && !e; if (ring) ring.visible = !e; if (teile.typ === S.typ) G.art(S).teile(S).forEach((q, i) => koerper[i]?.position.setZ(q.z)); for (const q of koerper) q.visible = !e; if (rohr) rohr.visible = !e; birne.visible = !e; kabel.visible = !e && !!G.art(S).szene(S).pendel;
-    { const A = G.art(S), h = A.haengt, H = G.halter(S), rm = H.o.z, m = birneFormen(), z = h ? rm + 2.5 : G.deck(S); birne.scale.z = h ? -1 : 1; birne.position.z = z; lampe.position.z = z + (h ? -m : m); lampe.shadow.camera.near = S.birneD * .55; kabel.position.z = rm; boden.position.z = A.szene(S).boden - .5; wand.position.z = A.szene(S).boden + 1400; if (ring) { const q = h ? H.u : H.o; ring.position.z = q.z - q.d / 2; } } if (faden) faden.visible = an('faeden') && !e && !W.an; if (wick) wick.visible = W.an && !e; for (const x of schild) x.visible = W.an && !e && S.nRip; zettel.visible = W.an && !e; spitze.visible = W.an && !e && W.pos > 0; rippen.forEach((x, i) => x.visible = !e || !i);
+    { const A = G.art(S), h = A.haengt, H = G.halter(S), rm = H.o.z, m = birneFormen(), z = h ? rm + 2.5 : G.deck(S); birne.scale.z = h ? -1 : 1; birne.position.z = z; lampe.position.z = z + (h ? -m : m); lampe.shadow.camera.near = S.birneD * .55; kabel.position.z = rm; boden.position.z = A.szene(S).boden - .5; wand.position.z = A.szene(S).boden + 1400; if (ring) { const q = h ? H.u : H.o; ring.position.z = q.z - q.d / 2; } } if (faden) faden.visible = an('faeden') && !e && !W.an; if (wick) wick.visible = innen.visible = W.an && !e; if (fadenInnen) fadenInnen.visible = an('faeden') && !e && !W.an; schilderZeigen(); zettel.visible = W.an && !e; spitze.visible = W.an && !e && W.pos > 0 && W.wahl == null; rippen.forEach((x, i) => x.visible = !e || !i);
     lampe.intensity = l ? 900 : 0; glas.emissiveIntensity = l ? 2.2 : 0; him.intensity = l ? (rohr ? 1.5 : .95) : 1.5; sonne.intensity = l ? .75 : 2; garn.emissive.set(l ? '#5a3c1c' : '#000'); male();
   };
   raumNeu = () => {
@@ -652,10 +700,10 @@ async function raum() {
     // Gravierte Nummern dunkel auslegen, damit sie in der Ansicht lesbar sind
     gravur?.dispose(); gravur = null; if (erg.nummern?.zahl) { const v = [], b = G.strichbreite(S) / 2, d = Math.min(S.gT, S.dicke / 4); for (const [l, z] of [[erg.nummern.oben, S.dicke - d * .5], ...(S.gSeite === 'beide' ? [[erg.nummern.unten, d * .5]] : [])]) for (const q of l) for (let i = 1; i < q.length; i++) { const [a, c] = [q[i - 1], q[i]], n = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, x = (c[0] - a[0]) / n * b, y = (c[1] - a[1]) / n * b, p = (o, s, e) => [o[0] + e * x * .6 - s * y, o[1] + e * y * .6 + s * x, z]; v.push(...p(a, 1, -1), ...p(a, -1, -1), ...p(c, -1, 1), ...p(a, 1, -1), ...p(c, -1, 1), ...p(c, 1, 1)); } gravur = new T.BufferGeometry(); gravur.setAttribute('position', new T.Float32BufferAttribute(v, 3)); }
     for (let i = 0; i < S.anzahl; i++) { const m = new T.Mesh(g, holz), h = new T.Group(); if (gravur) m.add(new T.Mesh(gravur, tinte)); m.rotation.x = Math.PI / 2; m.position.y = S.dicke / 2; m.castShadow = m.receiveShadow = true; h.add(m); h.geometry = g; h.rotation.z = i * 2 * Math.PI / S.anzahl; sz.add(h); rippen.push(h); }
-    if (faden) { sz.remove(faden); faden.geometry.dispose(); faden.dispose(); }
+    for (const m of [faden, fadenInnen]) if (m) { sz.remove(m); m.geometry.dispose(); m.dispose(); } fadenInnen = null;
     const K = erg.K; faden = new T.InstancedMesh(zyl, garn, Math.max(1, K.n * S.anzahl)); faden.castShadow = true; const o = new T.Object3D(), a = new T.Vector3(), b = new T.Vector3(), z = new T.Vector3(0, 0, 1), q = new T.Matrix4(); let w = 0;
     for (let i = 0; i < K.n; i++) { const f = G.feld(S, K, i); a.set(...f[0]); b.set(...f[1]); const d = b.clone().sub(a), l = d.length(); o.position.copy(a).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(z, d.divideScalar(l)); o.scale.set(S.kordel / 2, S.kordel / 2, l); o.updateMatrix(); for (let j = 0; j < S.anzahl; j++) faden.setMatrixAt(w++, q.makeRotationZ(j * 2 * Math.PI / S.anzahl).multiply(o.matrix)); }
-    { const l = new Float32Array(Math.max(1, K.n * S.anzahl) * 2); if (K.n) for (const x of G.wickelfolge(S, K).schritte) { const q = (x.von * S.anzahl + x.rippe) * 2; l[q] = x.meter - x.stueck; l[q + 1] = x.stueck; } lageAn(faden, l); } raumGarn();
+    { const l = new Float32Array(Math.max(1, K.n * S.anzahl) * 2); if (K.n) for (const x of G.wickelfolge(S, K).schritte) { const q = (x.von * S.anzahl + x.rippe) * 2; l[q] = x.meter - x.stueck; l[q + 1] = x.stueck; } lageAn(faden, l); if (K.n) { fadenInnen = innenNetz(garn, G.wickelfolge(S, K).schritte); sz.add(fadenInnen); } } raumGarn();
     faden.count = w; faden.frustumCulled = false; sz.add(faden); if (W.an) { spielen(false); wickelNeu(); wickBauen(); } sicht(); if (W.an) wickelZeigen();
   };
   raumUmfeld = () => {
