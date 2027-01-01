@@ -28,14 +28,16 @@ export function verschachtelt(polys, n, bx, by, luft) {
   return best;
 }
 // Platten zusammenstellen. teile: [{ id, name, mesh, f, zahl, mat, polys? }] → [{ name, mat, objekte: [{ name, mesh, f, orte: [[c, s, x, y]] }] }]
-export function platten(teile, [bx, by], luft) {
-  const rand = 5, B = [bx - 2 * rand, by - 2 * rand], l = [];
+export function platten(teile, bett, luft) {
+  const rand = 5, frei = !Number.isFinite(bett[0]), B = frei ? [1e5, 1e5] : [bett[0] - 2 * rand, bett[1] - 2 * rand], l = [];
   for (const t of teile) {
+    let [bx, by] = bett;                                     // ohne Begrenzung wird die Platte so groß wie ihr Inhalt
     if (t.polys) {
       const v = verschachtelt(t.polys, t.zahl, ...B, luft); if (!v) { l.push({ name: t.name, mat: t.mat, zuGross: true, objekte: [{ ...t, orte: [[1, 0, bx / 2, by / 2]] }] }); continue; }
+      if (frei) { bx = v.breit + 2 * rand; by = v.hoch + 2 * rand; }
       for (let rest = t.zahl, nr = 1; rest > 0; rest -= v.pro, nr++) { const n = Math.min(rest, v.pro), x = (bx - (v.breit - (v.pro - n) * v.dx)) / 2 - v.x0, y = (by - v.hoch) / 2 - v.y0; l.push({ name: `${t.name}_${n}x`, mat: t.mat, objekte: [{ ...t, orte: Array.from({ length: n }, (_, i) => [v.c, v.s, x + i * v.dx, y]) }] }); }
     } else {
-      const [a, b] = grenzen(vereint([t])), o = { ...t, orte: [[1, 0, 0, 0]], w: b[0] - a[0], h: b[1] - a[1], a }, x = (bx - o.w) / 2 - a[0], y = (by - o.h) / 2 - a[1]; o.orte = [[1, 0, x, y]];
+      const [a, b] = grenzen(vereint([t])), o = { ...t, orte: [[1, 0, 0, 0]], w: b[0] - a[0], h: b[1] - a[1], a }; if (frei) { bx = o.w + 2 * rand; by = o.h + 2 * rand; } const x = (bx - o.w) / 2 - a[0], y = (by - o.h) / 2 - a[1]; o.orte = [[1, 0, x, y]];
       l.push({ name: t.name, mat: t.mat, zuGross: o.w > bx || o.h > by, objekte: [o] });
     }
   }

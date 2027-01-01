@@ -1,6 +1,7 @@
 // Alle einstellbaren Werte: Regler, Startwerte, Grenzen, Auswahllisten und abgeleitete Gesamtmaße
 import * as G from './geo.js';
 import './lampen/index.js';
+import { garnStart, garnSaeubern } from './wolle.js';
 
 // Gruppe (= Feld r-... in index.html), Schlüssel, Name, min, max, Schritt, Einheit
 export const REGLER = [
@@ -16,18 +17,20 @@ export const REGLER = [
   ['l2', 'lAnzahl', 'Anzahl', 1, 90, 1, ''], ['l2', 'lProFeld', 'Anzahl je Rippenfeld', 1, 8, 1, ''], ['l2', 'lGrad', 'Winkelabstand', 2, 180, .5, '°'], ['l2', 'lDreh', 'Verdrehung', -90, 90, .5, '°'], ['l2', 'lPaket', 'Löcher je Paket', 1, 4, 1, ''],
   ['l3', 'lPgrad', 'Abstand im Paket', 2, 45, .5, '°'], ['l3', 'lPmm', 'Abstand im Paket', 3, 50, .5, 'mm'],
   ['birne', 'birneD', 'Birne Ø', 25, 130, 1, 'mm'], ['birne', 'birneL', 'Birne Länge', 50, 190, 1, 'mm'], ['birne', 'fassung', 'Loch für Fassung', 20, 60, .5, 'mm'], ['birne', 'kabel', 'Kabelauslass', 5.5, 10, .5, 'mm'],
-  ['faden', 'kerben', 'Kerben je Rippe', 5, 160, 1, ''], ['faden', 'kordel', 'Kordelstärke', .6, 5, .1, 'mm'], ['faden', 'zug', 'Fadenzug', 30, 300, 10, 'g'], ['versatz', 'versatz', 'Versatz', 5, 95, 1, '%'],
-  ['kerbe', 'kTief', 'Tiefer als Kordel', .3, 3, .1, 'mm'], ['kerbe', 'kBreit', 'Breiter als Kordel', .2, 2, .1, 'mm'], ['kerbe', 'kRand', 'Abstand am Ende', 3, 40, .5, 'mm'],
+  ['faden', 'kerben', 'Rillen je Rippe', 5, 160, 1, ''], ['faden', 'kordel', 'Kordelstärke', .6, 5, .1, 'mm'], ['faden', 'rTief', 'Rillentiefe', 1, 15, .1, 'mm'], ['faden', 'zug', 'Fadenzug', 30, 300, 10, 'g'], ['versatz', 'versatz', 'Versatz', 5, 95, 1, '%'],
+  ['kerbe', 'kBreit', 'Breiter als Kordel', .2, 2, .1, 'mm'], ['kerbe', 'kRand', 'Abstand am Ende', 3, 40, .5, 'mm'],
+  ['wolle', 'wRapport', 'Länge bis zur Wiederholung', .1, 50, .1, 'm'], ['wolle', 'wLauf', 'Lauflänge je Knäuel', 10, 1000, 5, 'm'],
   ['pass', 'spiel', 'Spiel in Schlitzen', .1, .8, .05, 'mm'],
   ['bett', 'bettX', 'Breite', 100, 1000, 1, 'mm'], ['bett', 'bettY', 'Tiefe', 100, 1000, 1, 'mm'], ['bett', 'bettZ', 'Bauhöhe', 100, 1000, 1, 'mm']];
 for (const a of G.ARTEN) for (const e of a.eigene || []) if (!REGLER.some(r => r[1] === e[1])) REGLER.push(e.slice(0, 7));       // zusätzliche Regler der Lampenarten
 
-export const START = { v: 2, stand: 1, typ: 'tisch', tpl: 'tulpe', a: 0, b: 0, bauch: 0, anzahl: 6, dicke: 9, band: 18.5, hoehe: 184.5, breite: 118, rahmen: 212, ecken: 0, fenster: true, strebe: false, deckH: 140, oD: 148, oI: 94, oH: 5, oL: 0, uD: 148, uI: 94, uH: 5, uL: 0, schraubH: true, schraubT: false, oForm: 'rund', uForm: 'rund', lForm: 'lang', lTeilung: 'gleich', lEinheit: 'grad', lVersetzt: false, lMass: 'breite', lGleich: true, lStegU: 6, lStegP: 4, lStegR: 17, lBreite: 6, lInnen: 8.5, lAussen: 21, lReihen: 1, lSteg: 4, lAnzahl: 12, lProFeld: 2, lGrad: 30, lDreh: 15, lPaket: 1, lPgrad: 10, lPmm: 9, birneD: 60, birneL: 112, kerben: 62, kordel: 1.5, kTief: 1.1, kBreit: .7, kRand: 5, muster: 'kreuz', versatz: 50, zug: 100, spiel: .4, fassung: 41, kabel: 7, bett: '250x220', bettX: 250, bettY: 220, bettZ: 250 };
+export const START = { v: 2, stand: 1, typ: 'tisch', tpl: 'tulpe', a: 0, b: 0, bauch: 0, anzahl: 6, dicke: 9, band: 18.5, hoehe: 184.5, breite: 118, rahmen: 212, ecken: 0, fenster: true, strebe: false, deckH: 140, oD: 148, oI: 94, oH: 5, oL: 0, uD: 148, uI: 94, uH: 5, uL: 0, schraubH: true, schraubT: false, oForm: 'rund', uForm: 'rund', lForm: 'lang', lTeilung: 'gleich', lEinheit: 'grad', lVersetzt: false, lMass: 'breite', lGleich: true, lStegU: 6, lStegP: 4, lStegR: 17, lBreite: 6, lInnen: 8.5, lAussen: 21, lReihen: 1, lSteg: 4, lAnzahl: 12, lProFeld: 2, lGrad: 30, lDreh: 15, lPaket: 1, lPgrad: 10, lPmm: 9, birneD: 60, birneL: 112, kerben: 62, kordel: 1.5, rTief: 2.6, kBreit: .7, kRand: 5, muster: 'kreuz', versatz: 50, zug: 100, spiel: .4, fassung: 41, kabel: 7, bett: '250x220', bettX: 250, bettY: 220, bettZ: 250 };
+Object.assign(START, garnStart);
 for (const a of G.ARTEN) for (const e of a.eigene || []) START[e[1]] ??= e[7];
 { const f = G.vorlage('tulpe', 0, 0); START.punkte = f.punkte; START.zu = f.zu; }
 
-export const BETTEN = [['250x220', 'CORE One, 250 × 220 × 270', 270], ['250x210', 'MK4, 250 × 210 × 220', 220], ['360x360', 'Prusa XL, 360 × 360 × 360', 360], ['180x180', 'Mini, 180 × 180 × 180', 180], ['256x256', 'Bambu A1/P1, 256 × 256 × 256', 256], ['eigen', 'Eigenes Maß']];
-export const bettMass = s => s.bett === 'eigen' ? [s.bettX, s.bettY, s.bettZ] : [...s.bett.split('x').map(Number), BETTEN.find(b => b[0] === s.bett)[2]];
+export const BETTEN = [['250x220', 'CORE One, 250 × 220 × 270', 270], ['300x300', 'CORE One L, 300 × 300 × 330', 330], ['250x210', 'MK4, 250 × 210 × 220', 220], ['360x360', 'Prusa XL, 360 × 360 × 360', 360], ['180x180', 'Mini, 180 × 180 × 180', 180], ['256x256', 'Bambu A1/P1, 256 × 256 × 256', 256], ['eigen', 'Eigenes Maß'], ['ohne', 'Ohne Begrenzung']];
+export const bettMass = s => s.bett === 'ohne' ? [Infinity, Infinity, Infinity] : s.bett === 'eigen' ? [s.bettX, s.bettY, s.bettZ] : [...s.bett.split('x').map(Number), BETTEN.find(b => b[0] === s.bett)[2]];
 export const BIRNEN = [['60x112', 'Standard A60 (60 × 112)'], ['45x84', 'Tropfen G45 (45 × 84)'], ['35x105', 'Kerze C35 (35 × 105)'], ['80x120', 'Globe G80 (80 × 120)'], ['95x140', 'Globe G95 (95 × 140)'], ['125x178', 'Globe G125 (125 × 178)'], ['eigen', 'Eigenes Maß']];
 const KONTUR = ['rund', 'eckig', 'stern'];
 export const WAHL = { oForm: KONTUR, uForm: KONTUR, lForm: G.LOCHFORMEN.map(x => x[0]), lTeilung: ['gleich', 'grad', 'feld'], lEinheit: ['grad', 'mm'], lMass: ['breite', 'steg'] };
@@ -62,6 +65,7 @@ export function saeubern(o) {                                // geladene Daten n
   if (G.ARTEN.some(a => a.id === o.typ)) s.typ = o.typ; Object.assign(s, G.art(s).start);
   for (const [, k, , , , st] of REGLER) if (k !== 'a' && k !== 'b' && Number.isFinite(o[k])) { const [a, b] = grenze(k, s); s[k] = Math.min(b, Math.max(a, o[k])); if (st === 1 && ['anzahl', 'kerben', 'staebe', 'lReihen', 'lAnzahl', 'lProFeld', 'lPaket'].includes(k)) s[k] = Math.round(s[k]); }
   if (o.merk && typeof o.merk === 'object') { s.merk = {}; for (const g of new Set(G.ARTEN.map(a => a.gruppe))) if (o.merk[g]) { s.merk[g] = {}; for (const k of MASSE) if (Number.isFinite(o.merk[g][k])) s.merk[g][k] = o.merk[g][k]; } }
+  if (!Number.isFinite(o.rTief)) s.rTief = +(s.kordel + (Number.isFinite(o.kTief) ? Math.min(3, Math.max(.3, o.kTief)) : 1.1)).toFixed(1);       // Stände vor V14
   if (!Number.isFinite(o.rahmen)) s.rahmen = Math.round(s.hoehe + 27.5);          // Stände vor V6
   if (Number.isFinite(o.a)) s.a = Math.min(16, Math.max(0, Math.round(o.a))); if (Number.isFinite(o.b)) s.b = Math.min(100, Math.max(0, o.b));
   if (typeof o.pid === 'string' && /^[\w-]{4,60}$/.test(o.pid)) { s.pid = o.pid; s.pname = String(o.pname || 'Ohne Namen').slice(0, 60); }
@@ -70,6 +74,7 @@ export function saeubern(o) {                                // geladene Daten n
   if (o.ringform === 'eckig') s.oForm = s.uForm = 'eckig';
   for (const k in WAHL) if (WAHL[k].includes(o[k])) s[k] = o[k]; s.lVersetzt = o.lVersetzt === true; s.lGleich = o.lGleich !== false; s.schraubH = o.schraubH !== false; s.schraubT = o.schraubT === true;
   if (['kreuz', 'parallel', 'versetzt'].includes(o.muster)) s.muster = o.muster;
+  garnSaeubern(s, o);
   if (BETTEN.some(x => x[0] === o.bett)) s.bett = o.bett;
   s.fenster = o.fenster !== false; s.strebe = o.strebe === true; s.zu = !!o.zu;
   if (Array.isArray(o.punkte) && o.punkte.length > 1 && o.punkte.length < 400 && o.punkte.every(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) < 9 && Math.abs(p[1]) < 9)) s.punkte = o.punkte.map(p => [p[0], p[1], p[2] ? 1 : 0]);

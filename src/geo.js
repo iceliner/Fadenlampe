@@ -198,19 +198,22 @@ export function rippe(s) {
     netto = B; minus.length = 0;
   }
   for (const h of [u, o]) minus.push(poly(rechteck(h.x - 10, h.z - (h.d + s.spiel) / 2, h.nut, h.z + (h.d + s.spiel) / 2)));
-  const kb = s.kordel + s.kBreit, kt = s.kordel + s.kTief, r = kb / 2;
+  const kb = s.kordel + s.kBreit, r = kb / 2, kt = Math.max(s.rTief, r + .05);
+  const rillen = [];
   K.p.forEach((q, i) => {
     const [nx, nz] = K.nrm[i], g = [];
     for (let j = 0; j <= 8; j++) { const w = Math.PI * j / 8, a = -(kt - r) - r * Math.sin(w), b = r * Math.cos(w); g.push([q[0] + nx * a - nz * b, q[1] + nz * a + nx * b]); }
     for (const b of [-r, r]) g.push([q[0] + nx * 2.2 - nz * b, q[1] + nz * 2.2 + nx * b]);
-    minus.push(poly(g));
-  });
+    rillen.push(poly(g));
+  }); minus.push(...rillen);
   netto = t(netto.subtract(t(CS.union(minus))));
   const st = netto.decompose().map(t);
   if (st.length > 1) netto = st.reduce((a, b) => b.area() > a.area() ? b : a);
   if (st.filter(x => x.area() > 12).length > 1) W.push('zerteilt');
   netto = t(netto.simplify(.01));
   const polys = netto.toPolygons().map(p => p.map(q => [q[0], q[1]])), A = netto.area(), umriss = C.map(q => [q[0], q[1]]);
+  // Für die Festigkeit: Die Zähne zwischen den Rillen tragen nicht mit, es zählt nur der durchgehende Querschnitt darunter
+  let trag = polys; if (rillen.length > 1) { const g = Math.min((K.teilung - kb) / 2 + .2, kt), R = t(t(t(CS.union(rillen)).offset(g, 'Miter', 2, 16)).offset(-g, 'Miter', 2, 16)), x = t(netto.subtract(R)).decompose().map(t); if (x.length) trag = x.reduce((a, b) => b.area() > a.area() ? b : a).toPolygons().map(p => p.map(q => [q[0], q[1]])); }
   let flach = t(netto.extrude(s.dicke));
   if (geschraubt(s)) {                                                // M3 x 20 von oben und von unten: Durchgang in der Lippe, Kernloch dahinter
     const loch = (x, y0, y1, d) => t(t(t(M.Manifold.cylinder(y1 - y0, d / 2, d / 2, 24)).rotate(-90, 0, 0)).translate(x, y0, s.dicke / 2));
@@ -219,7 +222,7 @@ export function rippe(s) {
   const mesh = netz(flach);
   const cz = schwerpunkt(polys);
   raeumen();
-  return { polys, umriss, mesh, flaeche: A, sz: cz, K, W };
+  return { polys, trag, umriss, mesh, flaeche: A, sz: cz, K, W };
 }
 const schwerpunkt = ps => { let A = 0, Z = 0; for (const p of ps) for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const c = p[j][0] * p[i][1] - p[i][0] * p[j][1]; A += c / 2; Z += (p[j][1] + p[i][1]) * c / 6; } return Z / A; };
 
@@ -241,7 +244,7 @@ function kerben(s, C, xs, xh) {
     const d = rand + i * g, a = an(d - 1.2), b = an(d + 1.2), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     p.push(an(d)); nrm.push([-(b[1] - a[1]) / l, (b[0] - a[0]) / l]);
   }
-  const tief = s.kTief + s.kordel / 2;                     // Lage der Kordelmitte
+  const tief = Math.max(s.rTief, (s.kordel + s.kBreit) / 2 + .05) - s.kordel / 2;                     // Lage der Kordelmitte
   const F = p.map((q, i) => [q[0] - nrm[i][0] * tief, q[1] - nrm[i][1] * tief]);
   const k = { n: N, p, nrm, xs, teilung: g, F };
   k.nach = i => s.muster === 'kreuz' ? N - 1 - i : s.muster === 'parallel' ? i : (i + Math.round(s.versatz / 100 * N)) % N;
@@ -268,7 +271,7 @@ export function wickelfolge(s, k) {
     do { fertig[q] = 1; runde++; for (let r = 0; r < n; r++) { const z = k.nach(q); schritte.push({ rippe: r, von: q, nach: z, ziel: (r + 1) % n, runde, kordel, start: r === 0 && q === st }); q = z; } } while (q !== st && !fertig[q]);
   }
   const L = Array.from({ length: N }, (_, i) => { const [a, b] = feld(s, k, i); return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) + s.dicke + 1; }), je = [0, 0];
-  let g = 0; for (const x of schritte) { je[x.kordel] += L[x.von] / 1000; x.meter = je[x.kordel]; g += L[x.von] / 1000; x.gesamt = g; }
+  let g = 0; for (const x of schritte) { je[x.kordel] += L[x.von] / 1000; x.meter = je[x.kordel]; x.stueck = L[x.von] / 1000; g += L[x.von] / 1000; x.gesamt = g; }
   return { schritte, runden: runde, kordeln: zwei && N > 1 ? 2 : 1, je };
 }
 export function feld(s, k, i) {          // Fadenstück von Rippe 0 zu Rippe 1, Weltkoordinaten
