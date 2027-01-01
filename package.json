@@ -1,0 +1,8 @@
+{
+  "name": "rippen-generator",
+  "version": "12.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs", "start": "npx --yes serve src" },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}

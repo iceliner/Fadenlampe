@@ -1,0 +1,590 @@
+import * as G from './geo.js';
+import { stabil } from './fem.js';
+import './lampen/index.js';
+const $ = i => document.getElementById(i), de = (x, n = 0) => x.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n });
+
+// ---------- Einstellungen ----------
+const REGLER = [                                             // Gruppe, Schlüssel, Name, min, max, Schritt, Einheit
+  ['form', 'a', '', 0, 1, 1, ''], ['form', 'b', '', 0, 1, 1, '%'], ['form', 'bauch', 'Schwerpunkt', -60, 60, 1, ''],
+  ['form', 'breite', 'Ausladung', 50, 170, 1, 'mm'], ['form', 'rahmen', 'Rahmenhöhe', 90, 300, 1, 'mm'], ['form', 'ecken', 'Ecken runden', 0, 30, .5, 'mm'], ['form', 'band', 'Rahmenbreite', 10, 40, .5, 'mm'],
+  ['lampe', 'anzahl', 'Anzahl Rippen', 3, 12, 1, ''], ['lampe', 'dicke', 'Rippendicke', 5, 12, .5, 'mm'], ['lampe', 'hoehe', 'Abstand oben–unten', 140, 230, .5, 'mm'], ['lampe', 'deckH', 'Sockelhöhe', 90, 220, 1, 'mm'], ['lampe', 'staebe', 'Stäbe im Sockel', 8, 22, 1, ''],
+  ['o', 'oD', 'Außen-Ø', 120, 220, 1, 'mm'], ['o', 'oI', 'Öffnung Ø', 40, 178, 1, 'mm'], ['o', 'oH', 'Dicke', 3, 10, .5, 'mm'], ['o', 'oL', 'Lage zur Form', -40, 40, 1, 'mm'],
+  ['u', 'uD', 'Außen-Ø', 120, 220, 1, 'mm'], ['u', 'uI', 'Öffnung Ø', 40, 178, 1, 'mm'], ['u', 'uH', 'Dicke', 3, 10, .5, 'mm'], ['u', 'uL', 'Lage zur Form', -40, 40, 1, 'mm'],
+  ['l0', 'lStegU', 'Steg zwischen Löchern', 2, 40, .5, 'mm'], ['l0', 'lStegP', 'Steg im Paket', 2, 40, .5, 'mm'], ['l0', 'lStegR', 'Steg an den Rippen', 2, 50, .5, 'mm'],
+  ['l1', 'lBreite', 'Lochbreite / Ø', 2, 40, .5, 'mm'], ['l1', 'lInnen', 'Abstand zur Fassung', 3, 40, .5, 'mm'], ['l1', 'lAussen', 'Abstand zum Außenrand', 3, 60, .5, 'mm'],
+  ['l1', 'lReihen', 'Lochreihen', 1, 5, 1, ''], ['l1', 'lSteg', 'Steg zwischen Reihen', 2, 15, .5, 'mm'],
+  ['l2', 'lAnzahl', 'Anzahl', 1, 60, 1, ''], ['l2', 'lProFeld', 'Anzahl je Rippenfeld', 1, 8, 1, ''], ['l2', 'lGrad', 'Winkelabstand', 2, 180, .5, '°'], ['l2', 'lDreh', 'Verdrehung', -90, 90, .5, '°'], ['l2', 'lPaket', 'Löcher je Paket', 1, 4, 1, ''],
+  ['l3', 'lPgrad', 'Abstand im Paket', 2, 45, .5, '°'], ['l3', 'lPmm', 'Abstand im Paket', 3, 50, .5, 'mm'],
+  ['faden', 'kerben', 'Kerben je Rippe', 10, 100, 1, ''], ['faden', 'kordel', 'Kordelstärke', 1, 3, .1, 'mm'], ['versatz', 'versatz', 'Versatz', 5, 95, 1, '%'],
+  ['faden', 'zug', 'Fadenzug', 30, 300, 10, 'g'],
+  ['pass', 'spiel', 'Spiel in Schlitzen', .1, .8, .05, 'mm'], ['pass', 'fassung', 'Loch für Fassung', 28, 44, .5, 'mm'], ['pass', 'kabel', 'Kabelauslass', 5, 9, .5, 'mm']];
+for (const a of G.ARTEN) for (const e of a.eigene || []) REGLER.push(e.slice(0, 7));              // zusätzliche Regler der Lampenarten
+const grenze = (k, s = S) => G.art(s).grenzen?.[k] || REGLER.find(x => x[1] === k).slice(3, 5);
+const START = { v: 1, stand: 1, typ: 'tisch', tpl: 'tulpe', a: 0, b: 0, bauch: 0, anzahl: 6, dicke: 9, band: 18.5, hoehe: 184.5, breite: 118, rahmen: 212, ecken: 0, fenster: true, strebe: false, staebe: 18, deckH: 140, oD: 148, oI: 94, oH: 5, oL: 0, uD: 148, uI: 94, uH: 5, uL: 0, schraubH: true, schraubT: false, oForm: 'rund', uForm: 'rund', lForm: 'lang', lTeilung: 'gleich', lEinheit: 'grad', lVersetzt: false, lMass: 'breite', lGleich: true, lStegU: 6, lStegP: 4, lStegR: 17, lBreite: 6, lInnen: 8.5, lAussen: 21, lReihen: 1, lSteg: 4, lAnzahl: 12, lProFeld: 2, lGrad: 30, lDreh: 15, lPaket: 1, lPgrad: 10, lPmm: 9, kerben: 62, kordel: 1.5, muster: 'kreuz', versatz: 50, zug: 100, spiel: .4, fassung: 41, kabel: 7, bett: '250x220' };
+for (const a of G.ARTEN) for (const e of a.eigene || []) START[e[1]] = e[7];
+{ const f = G.vorlage('tulpe', 0, 0); START.punkte = f.punkte; START.zu = f.zu; }
+let zug = null, box = [-60, -10, 300, 380];
+const KONTUR = ['rund', 'eckig', 'stern'], WAHL = { oForm: KONTUR, uForm: KONTUR, lForm: G.LOCHFORMEN.map(x => x[0]), lTeilung: ['gleich', 'grad', 'feld'], lEinheit: ['grad', 'mm'], lMass: ['breite', 'steg'] };
+for (const [v, n] of G.LOCHFORMEN) $('lForm').add(new Option(n, v));
+let S = structuredClone(START), erg = null, wahl = -1, werk = 'punkte', strich = null, raster = false, bereit = false;
+
+// Maße, die beim Wechsel zwischen großen und kleinen Lampen getrennt gemerkt werden
+const MASSE = [...new Set(G.ARTEN.flatMap(a => Object.keys(a.start || {})))];
+function artWechseln(id) {
+  const von = G.art(S), zu = G.ARTEN.find(a => a.id === id); if (!zu || zu === von) return;
+  if (von.gruppe !== zu.gruppe) { S.merk = { ...S.merk, [von.gruppe]: Object.fromEntries(MASSE.map(k => [k, S[k]])) }; Object.assign(S, Object.fromEntries(MASSE.map(k => [k, START[k]])), zu.start, S.merk[zu.gruppe]); }
+  S.typ = id; for (const k in zu.grenzen || {}) { const [a, b] = zu.grenzen[k]; S[k] = Math.min(b, Math.max(a, S[k])); }
+}
+function saeubern(o) {                                       // geladene Daten nie ungeprüft übernehmen
+  const s = structuredClone(START); if (!o || typeof o !== 'object') return s;
+  if (G.ARTEN.some(a => a.id === o.typ)) s.typ = o.typ; Object.assign(s, G.art(s).start);
+  for (const [, k] of REGLER) if (k !== 'a' && k !== 'b' && Number.isFinite(o[k])) { const [a, b] = grenze(k, s); s[k] = Math.min(b, Math.max(a, o[k])); }
+  if (o.merk && typeof o.merk === 'object') { s.merk = {}; for (const g of new Set(G.ARTEN.map(a => a.gruppe))) if (o.merk[g]) { s.merk[g] = {}; for (const k of MASSE) if (Number.isFinite(o.merk[g][k])) s.merk[g][k] = o.merk[g][k]; } }
+  if (!Number.isFinite(o.rahmen)) s.rahmen = Math.round(s.hoehe + 27.5);          // Stände vor V6
+  s.anzahl = Math.round(s.anzahl); s.kerben = Math.round(s.kerben); s.staebe = Math.round(s.staebe);
+  if (Number.isFinite(o.a)) s.a = Math.min(16, Math.max(0, Math.round(o.a))); if (Number.isFinite(o.b)) s.b = Math.min(100, Math.max(0, o.b));
+  if (typeof o.pid === 'string' && /^[\w-]{4,60}$/.test(o.pid)) { s.pid = o.pid; s.pname = String(o.pname || 'Ohne Namen').slice(0, 60); }
+  if (Number.isInteger(o.stand) && o.stand > 0 && o.stand < 1e4) s.stand = o.stand;
+  if (o.tpl === 'eigen' || G.VORLAGEN.some(v => v.id === o.tpl)) s.tpl = o.tpl;
+  if (o.ringform === 'eckig') s.oForm = s.uForm = 'eckig';
+  for (const k in WAHL) if (WAHL[k].includes(o[k])) s[k] = o[k]; s.lVersetzt = o.lVersetzt === true; s.lGleich = o.lGleich !== false; s.schraubH = o.schraubH !== false; s.schraubT = o.schraubT === true; for (const k of ['lReihen', 'lAnzahl', 'lProFeld', 'lPaket']) s[k] = Math.round(s[k]);
+  if (['kreuz', 'parallel', 'versetzt'].includes(o.muster)) s.muster = o.muster;
+  if ([...$('bett').options].some(x => x.value === o.bett)) s.bett = o.bett;
+  s.fenster = o.fenster !== false; s.strebe = o.strebe === true; s.zu = !!o.zu;
+  if (Array.isArray(o.punkte) && o.punkte.length > 1 && o.punkte.length < 400 && o.punkte.every(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) < 9 && Math.abs(p[1]) < 9)) s.punkte = o.punkte.map(p => [p[0], p[1], p[2] ? 1 : 0]);
+  else { s.punkte = structuredClone(START.punkte); s.zu = false; s.tpl = 'tulpe'; }
+  return s;
+}
+
+// ---------- Verlauf ----------
+let hist = [], hi = -1;
+function merken() {
+  const j = JSON.stringify(S); if (hist[hi] === j) return;
+  hist = hist.slice(Math.max(0, hi - 80), hi + 1); hist.push(j); hi = hist.length - 1; knoepfe();
+  try { localStorage.setItem('rippen-generator', j); } catch {}
+  projektTitel();
+}
+const knoepfe = () => { $('zurueck').disabled = hi < 1; $('vor').disabled = hi >= hist.length - 1; };
+function springe(d) { if (!hist[hi + d]) return; hi += d; const st = S.stand; S = JSON.parse(hist[hi]); S.stand = Math.max(st, S.stand); wahl = -1; strich = null; zeigeWerte(); neu(); knoepfe(); projektTitel(); }
+$('zurueck').onclick = () => springe(-1); $('vor').onclick = () => springe(1);
+addEventListener('keydown', e => {
+  const feld = /INPUT|SELECT/.test(e.target.tagName) && e.target.type !== 'range';
+  if ((e.ctrlKey || e.metaKey) && !feld) { const k = e.key.toLowerCase(); if (k === 'z') { e.preventDefault(); springe(e.shiftKey ? 1 : -1); } if (k === 'y') { e.preventDefault(); springe(1); } }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (!document.querySelector('dialog[open]')) $('p-sichern').click(); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && !feld && wahl >= 0) { e.preventDefault(); loeschen(); }
+  if (e.key === 'Escape' && strich) { strich = null; zeichne(); }
+  if (e.key === 'Enter' && werk === 'linie' && strich && !feld && e.target.tagName !== 'BUTTON') linieFertig();
+});
+
+// ---------- Regler ----------
+for (const [g, k, name, a, b, st, eh] of REGLER) {
+  const d = document.createElement('div'); d.className = 'r'; d.id = 'z-' + k;
+  d.innerHTML = `<label for="n-${k}"><b style="font-weight:500">${name}</b> <span>${eh}</span></label><input type="number" id="n-${k}" min="${a}" max="${b}" step="${st}"><input type="range" id="s-${k}" min="${a}" max="${b}" step="${st}" aria-label="${name || k}">`;
+  $('r-' + g).append(d);
+  const setze = (x, fertig) => { const s = $('s-' + k); if (!Number.isFinite(x)) return; const alt = S[k]; S[k] = Math.min(+s.max, Math.max(+s.min, x)); if (k === 'hoehe') S.rahmen = Math.min(300, Math.max(90, S.rahmen + S[k] - alt));   // Rahmen wächst mit, eigener Regler bleibt
+    if (/^[ou][DI]$/.test(k)) { const q = k[0]; S[q + 'I'] = Math.min(S[q + 'I'], S[q + 'D'] - 42); } if (['a', 'b', 'bauch'].includes(k)) ausVorlage(); zeigeWerte(k); neu(); if (fertig) merken(); };
+  $('s-' + k).oninput = e => setze(e.target.valueAsNumber); $('s-' + k).onchange = merken;
+  $('n-' + k).onchange = e => { setze(e.target.valueAsNumber, true); zeigeWerte(); };
+}
+const BESONDERS = [...new Set(G.ARTEN.flatMap(a => a.regler))].filter(k => k !== 'uForm');              // nur bei manchen Arten sichtbar
+function ausVorlage() { if (S.tpl === 'eigen') return; const f = G.vorlage(S.tpl, S.a, S.b, S.bauch); S.punkte = f.punkte; S.zu = f.zu; wahl = -1; }
+function zeigeWerte(ohne) {
+  const v = G.VORLAGEN.find(x => x.id === S.tpl);
+  for (const k of ['a', 'b']) {
+    const f = v?.[k]; $('z-' + k).hidden = !f; $('z-' + k).style.display = f ? '' : 'none';
+    if (f) { $('z-' + k).querySelector('b').textContent = f[0]; for (const i of ['s-', 'n-']) { $(i + k).min = f[1]; $(i + k).max = f[2]; } $('s-' + k).ariaLabel = f[0]; }
+  }
+  $('z-bauch').style.display = v ? '' : 'none'; $('r-versatz').hidden = S.muster !== 'versetzt';
+  for (const [, k] of REGLER) { $('s-' + k).value = S[k]; if (!(k === ohne && document.activeElement === $('n-' + k))) $('n-' + k).value = +(+S[k]).toFixed(2); }
+  const A = G.art(S); for (const [, k] of REGLER) if (k !== 'a' && k !== 'b') { const [a, b] = grenze(k); for (const i of ['s-', 'n-']) { $(i + k).min = a; $(i + k).max = b; } }
+  for (const k of BESONDERS) $('z-' + k).style.display = A.regler.includes(k) ? '' : 'none'; $('h-mast').hidden = !A.abschnitt; if (A.abschnitt) $('h-mast').textContent = A.abschnitt;
+  $('h-o').textContent = A.namen.oben; $('h-u').textContent = A.namen.unten;
+  for (const k in WAHL) $(k).value = S[k]; $('lVersetzt').checked = S.lVersetzt; $('lGleich').checked = S.lGleich; $('schrauben').checked = G.geschraubt(S); $('z-uForm').hidden = !A.regler.includes('uForm'); $('h-l').textContent = 'Lüftung: ' + A.namen.deck; $('lueft').hidden = S.lForm === 'keine';
+  const feld = S.lTeilung === 'feld', pk = S.lPaket > 1; const stg = S.lMass === 'steg', gl = stg && S.lGleich; for (const [k, da] of [['lBreite', !stg], ['lGleich', stg], ['lStegU', stg], ['lStegP', stg && !gl && pk], ['lStegR', stg && !gl && feld], ['lSteg', S.lReihen > 1 && !gl], ['lVersetzt', S.lReihen > 1], ['lAnzahl', !feld], ['lProFeld', feld], ['lGrad', S.lTeilung === 'grad' || (feld && S.lProFeld > 1 && !stg)], ['lDreh', !(feld && stg)], ['lEinheit', pk && !stg], ['lPgrad', pk && !stg && S.lEinheit === 'grad'], ['lPmm', pk && !stg && S.lEinheit === 'mm']]) $('z-' + k).hidden = !da;
+  $('n-lStegU').labels[0].querySelector('b').textContent = gl ? 'Steg' : pk ? 'Steg zwischen Paketen' : 'Steg zwischen Löchern'; $('n-lAnzahl').labels[0].querySelector('b').textContent = pk ? 'Anzahl Pakete' : 'Anzahl Löcher'; $('n-lProFeld').labels[0].querySelector('b').textContent = pk ? 'Pakete je Rippenfeld' : 'Löcher je Rippenfeld';
+  for (const b of $('typ').children) b.setAttribute('aria-pressed', b.dataset.typ === S.typ);
+  if (bereit) exportKnoepfe();
+  $('muster').value = S.muster; $('bett').value = S.bett; $('fenster').checked = S.fenster; $('strebe').checked = S.strebe; $('strebe').disabled = !S.fenster;
+  for (const b of $('vorlagen').children) b.setAttribute('aria-pressed', b.dataset.t === S.tpl);
+}
+for (const a of G.ARTEN) { const b = document.createElement('button'); b.dataset.typ = a.id; b.textContent = a.name; b.onclick = () => { if (S.typ === a.id) return; artWechseln(a.id); wahl = -1; box.fest = false; zeigeWerte(); neu(); merken(); einpassen = true; }; $('typ').append(b); }
+for (const k in WAHL) $(k).onchange = e => { S[k] = e.target.value; zeigeWerte(); neu(); merken(); };
+$('lGleich').onchange = e => { S.lGleich = e.target.checked; if (!S.lGleich) S.lSteg = Math.min(15, S.lStegU); zeigeWerte(); neu(); merken(); };
+$('schrauben').onchange = e => { S[G.haengt(S) ? 'schraubH' : 'schraubT'] = e.target.checked; neu(); merken(); };
+$('lVersetzt').onchange = e => { S.lVersetzt = e.target.checked; neu(); merken(); };
+$('muster').onchange = e => { S.muster = e.target.value; zeigeWerte(); neu(); merken(); };
+$('bett').onchange = e => { S.bett = e.target.value; neu(); merken(); };
+for (const i of ['fenster', 'strebe']) $(i).onchange = e => { S[i] = e.target.checked; zeigeWerte(); neu(); merken(); };
+
+for (const v of G.VORLAGEN) {
+  const f = G.vorlage(v.id, v.a?.[3] ?? 0, v.b?.[3] ?? 0), q = f.punkte.map(p => [p[0] * 60, 100 - p[1] * 100, p[2]]);
+  let k = G.kurve(q, f.zu); if (!f.zu) k = [[0, q[0][1]], ...k, [0, q.at(-1)[1]]];
+  const b = document.createElement('button'); b.dataset.t = v.id;
+  b.innerHTML = `<svg viewBox="-9 -4 74 108" aria-hidden="true"><path d="M${k.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L')}Z"/></svg>${v.name}`;
+  b.onclick = () => { S.tpl = v.id; S.a = v.a?.[3] ?? 0; S.b = v.b?.[3] ?? 0; S.bauch = 0; ausVorlage(); werkzeug('punkte'); zeigeWerte(); neu(); merken(); };
+  $('vorlagen').append(b);
+}
+
+// ---------- Zeichenfläche ----------
+const svg = $('zeichnung'), NS = 'http://www.w3.org/2000/svg';
+const HINT = { punkte: 'Punkt ziehen, auf die Kontur tippen für einen neuen Punkt, in die Fläche greifen zum Verschieben.', frei: 'Außenkontur in einem Zug zeichnen, von oben nach unten, oder als geschlossene Form.', linie: 'Eckpunkte nacheinander antippen, dann „Linie fertig“. Auf den ersten Punkt tippen schließt die Form.' };
+function werkzeug(w) { werk = w; strich = null; wahl = -1; for (const b of document.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', b.dataset.w === w); $('hinweis').textContent = HINT[w]; zeichne(); }
+for (const b of document.querySelectorAll('[data-w]')) b.onclick = () => werkzeug(b.dataset.w);
+$('raster').onclick = () => { raster = !raster; $('raster').setAttribute('aria-pressed', raster); zeichne(); };
+
+const pfad = p => 'M' + p.map(q => q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2)).join('L') + 'Z';
+let px = 1;
+function zeichne() {
+  const w = svg.clientWidth || 400, h = svg.clientHeight || 400, H = G.halter(S), rm = H.o.z, A = G.art(S), D0 = G.deck(S);
+  if (!zug && !strich || !box.fest) {                          // Ausschnitt beim Zeichnen nicht verändern
+    const zs = S.punkte.map(p => G.zuMM(S, p)), u = Math.max(A.frei ? -400 : -12, Math.min(D0 - 44, ...zs.map(p => p[1] - 18))), o = Math.max(rm + 32, ...zs.map(p => p[1] + 16)), re = Math.max(A.innen + S.breite + 22, ...zs.map(p => p[0] + 16));
+    px = Math.max((o - u) / h, (re + 34) / w); const a = w * px, c = h * px;
+    box = [Math.max(-a / 2, Math.min(-34, re - a)), (u + o) / 2 - c / 2, a, c]; box.fest = true;
+  }
+  const [, y0, bw, bh] = box;
+  svg.setAttribute('viewBox', `${box[0]} ${-(y0 + bh)} ${bw} ${bh}`);
+  let g = ''; const x1 = box[0] + bw, y1 = y0 + bh, st = 'vector-effect="non-scaling-stroke"', r = 10;
+  for (let x = Math.ceil(box[0] / r) * r; x < x1; x += r) g += `<path d="M${x} ${-y1}V${-y0}" stroke="var(--linie)" stroke-width="${x % 50 ? .4 : 1}" ${st}/>`;
+  for (let y = Math.ceil(y0 / r) * r; y < y1; y += r) g += `<path d="M${box[0]} ${-y}H${x1}" stroke="var(--linie)" stroke-width="${y % 50 ? .4 : 1}" ${st}/>`;
+  // Umgebung: Sockel, Birne, Ring
+  const hg = A.haengt, ko = hg ? null : A.koerper(S), so = hg ? [] : [[0, D0], [H.u.ra + 1, D0], [H.u.ra + 2, D0 - 1], ...ko, [0, ko.at(-1)[1]]], sp = hg ? [] : [...so.slice(0, -1), ...so.slice(0, -1).map(p => [-p[0], p[1]]).reverse()];
+  const quer = (h, voll) => (voll ? [[-h.ra, h.ra * 2]] : [[h.ri, h.ra - h.ri], [-h.ra, h.ra - h.ri]]).map(([x, b]) => `<rect x="${x}" y="${-h.z - h.d / 2}" width="${b}" height="${h.d}"/>`).join('');
+  g += `<g fill="var(--nuss)" opacity=".28">${quer(H.o, hg)}${hg ? quer(H.u) + `<rect x="-3" y="${-y1}" width="6" height="${Math.max(0, y1 - rm - H.o.d / 2)}"/>` : `<path d="${pfad(sp)}"/>`}</g>`;
+  g += `<g fill="none" stroke="var(--leise)" stroke-width="1.2" stroke-dasharray="4 4"><path ${st} d="M0 ${-y1}V${-y0}"/><path ${st} transform="translate(0 ${hg ? -rm - 2.5 : -D0}) scale(${A.birne.d / 60} ${(hg ? -1 : 1) * A.birne.d / 60}) translate(0 140)" d="M-14 -172C-14 -190 -30 -194 -30 -216A30 30 0 0 1 30 -216C30 -194 14 -190 14 -172Z"/></g>`;
+  if (erg) {
+    g += `<path data-flaeche d="${erg.polys.map(pfad).join('')}" fill="var(--holz)" fill-rule="evenodd" stroke="var(--nuss)" stroke-width="1.2" ${st} opacity="${strich ? .25 : 1}" style="cursor:move"/>`;
+    if (!strich) erg.K.F?.forEach((p, i) => { if (erg.K.schlupf[i]) g += `<circle cx="${p[0]}" cy="${-p[1]}" r="${4 * px}" fill="none" stroke="var(--rot)" stroke-width="2" ${st}/>`; });
+  }
+  if (erg?.stab && erg.stab.faktor < 2 && erg.stab.art === 'biegung' && !strich) g += `<circle cx="${erg.stab.ort[0]}" cy="${-erg.stab.ort[1]}" r="${11 * px}" fill="var(--rot)" opacity=".55"><title>Schwächste Stelle</title></circle>`;
+  if (strich) {
+    g += `<path d="${'M' + strich.map(p => p[0] + ' ' + -p[1]).join('L')}" fill="none" stroke="var(--akz)" stroke-width="3" stroke-linejoin="round" ${st}/>`;
+    if (werk === 'linie') strich.forEach((p, i) => g += `<circle cx="${p[0]}" cy="${-p[1]}" r="${(i ? 5 : 8) * px}" fill="var(--akz)"/>`);
+  } else if (werk === 'punkte') {
+    const P = S.punkte.map(p => [...G.zuMM(S, p), p[2]]), k = G.kurve(P, S.zu); if (S.zu) k.push(k[0]);
+    const d = 'M' + k.map(p => p[0].toFixed(2) + ' ' + (-p[1]).toFixed(2)).join('L');
+    g += `<path d="${d}" fill="none" stroke="var(--akz)" stroke-width="2" ${st}/><path data-kurve d="${d}" fill="none" stroke="transparent" stroke-width="18" ${st} style="cursor:copy"/>`;
+    P.forEach((p, i) => { const q = 6.5 * px, a = i === wahl ? 'var(--akz)' : 'var(--bg)';
+      g += (p[2] ? `<rect x="${p[0] - q}" y="${-p[1] - q}" width="${2 * q}" height="${2 * q}"` : `<circle cx="${p[0]}" cy="${-p[1]}" r="${q * 1.1}"`) + ` fill="${a}" stroke="var(--akz)" stroke-width="2.5" ${st}/>`;
+      g += `<circle data-p="${i}" cx="${p[0]}" cy="${-p[1]}" r="${15 * px}" fill="transparent" style="cursor:grab"/>`; });
+  }
+  const fs = 13 * px;
+  g += `<g font-size="${fs}" fill="var(--leise)" font-family="Barlow,sans-serif"><text x="${box[0] + 6 * px}" y="${-rm + fs / 3}">${A.namen.obenKurz}</text><text x="${box[0] + 6 * px}" y="${hg ? -H.u.z + fs / 3 : -Math.max(D0 - 80, y0 + 16 * px)}">${A.namen.untenKurz}</text><text x="${x1 - 6 * px}" y="${-y0 - 6 * px}" text-anchor="end">Kästchen 10 mm</text></g>`;
+  svg.innerHTML = g;
+  $('ecke').hidden = $('weg').hidden = !(werk === 'punkte' && wahl >= 0); if (wahl >= 0) $('ecke').textContent = S.punkte[wahl]?.[2] ? 'Punkt rund' : 'Punkt eckig';
+  $('fertig').hidden = !(werk === 'linie' && strich?.length > 1);
+}
+const ort = (e, fang = true) => { const b = svg.getBoundingClientRect(); let x = box[0] + (e.clientX - b.left) * px, z = box[1] + (b.bottom - e.clientY) * px; if (raster && fang) { x = Math.round(x / 5) * 5; z = Math.round(z / 5) * 5; } return [x, z]; };
+svg.addEventListener('pointerdown', e => {
+  if (e.button) return; e.preventDefault(); svg.setPointerCapture(e.pointerId); const q = ort(e);
+  if (werk === 'frei') { strich = [ort(e, false)]; zug = { frei: 1 }; return; }
+  if (werk === 'linie') {
+    if (strich && strich.length > 2 && Math.hypot(ort(e, false)[0] - strich[0][0], ort(e, false)[1] - strich[0][1]) < 14 * px) { linieFertig(true); return; }
+    (strich ||= []).push(q); zeichne(); return;
+  }
+  const t = e.target;
+  if (t.dataset.p !== undefined) { wahl = +t.dataset.p; zug = { i: wahl }; }
+  else if (t.dataset.kurve !== undefined) {
+    // neuen Punkt an der Stelle einfügen, die der Kurve zwischen zwei Punkten am nächsten liegt
+    const P = S.punkte.map(p => [...G.zuMM(S, p), p[2]]), k = G.kurve(P, S.zu), m = ort(e, false);
+    if (S.zu) k.push(k[0]);
+    const nah = p => { let b = 1e9, w = 0; for (let i = 1; i < k.length; i++) { const u = k[i - 1], v = k[i], dx = v[0] - u[0], dy = v[1] - u[1], f = Math.max(0, Math.min(1, ((p[0] - u[0]) * dx + (p[1] - u[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(u[0] + dx * f - p[0], u[1] + dy * f - p[1]); if (d < b - 1e-6) { b = d; w = i - 1 + f; } } return w; };
+    const kl = nah(m), lage = P.map(nah), nn = k.length - 1; let best = 0, bd = 1e9;
+    P.forEach((_, i) => { if (!S.zu && i === P.length - 1) return; const d = ((kl - lage[i]) % nn + nn) % nn; if (d < bd) { bd = d; best = i; } });
+    const beide = P[best][2] && P[(best + 1) % P.length][2];
+    S.punkte.splice(best + 1, 0, [...G.vonMM(S, m), beide ? 1 : 0]); S.tpl = 'eigen'; wahl = best + 1; zug = { i: wahl }; zeigeWerte(); neu();
+  } else if (t.dataset.flaeche !== undefined) { wahl = -1; zug = { von: q, alt: structuredClone(S.punkte) }; }
+  else wahl = -1;
+  zeichne();
+});
+svg.addEventListener('pointermove', e => {
+  if (!zug) return;
+  if (zug.frei) { for (const c of e.getCoalescedEvents?.() || [e]) { const q = ort(c, false), l = strich.at(-1); if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 1) strich.push(q); } zeichne(); return; }
+  const q = ort(e);
+  if (zug.von) { const d = [(q[0] - zug.von[0]) / S.breite, (q[1] - zug.von[1]) / G.formHoehe(S)]; if (!d[0] && !d[1]) return; S.punkte = zug.alt.map(p => [p[0] + d[0], p[1] + d[1], p[2]]); }
+  else S.punkte[zug.i] = [...G.vonMM(S, q), S.punkte[zug.i][2]];
+  if (S.tpl !== 'eigen') { S.tpl = 'eigen'; zeigeWerte(); }
+  neu();
+});
+const los = () => { if (!zug) return; const f = zug.frei; zug = null; if (f) { const s = strich; strich = null; if (s.length > 8) uebernehmen(s, false); else zeichne(); } else { zeichne(); merken(); } };
+svg.addEventListener('pointerup', los); svg.addEventListener('pointercancel', los);
+function linieFertig(zu) { const s = strich; strich = null; if (s?.length > 1) uebernehmen(s, true, zu); else zeichne(); }
+$('fertig').onclick = () => linieFertig(false);
+$('ecke').onclick = () => { S.punkte[wahl][2] ^= 1; S.tpl = 'eigen'; zeigeWerte(); neu(); merken(); };
+function loeschen() { if (wahl < 0 || S.punkte.length <= (S.zu ? 3 : 2)) return; S.punkte.splice(wahl, 1); wahl = -1; S.tpl = 'eigen'; zeigeWerte(); neu(); merken(); }
+$('weg').onclick = loeschen;
+new ResizeObserver(() => { box.fest = false; zeichne(); }).observe(svg);
+
+function rdp(p, eps) {                                       // Skizze auf wenige Punkte verdichten
+  if (p.length < 3) return p; const a = p[0], b = p.at(-1), l = Math.hypot(b[0] - a[0], b[1] - a[1]); let m = 0, mi = 0;
+  for (let i = 1; i < p.length - 1; i++) { const d = l < 1e-6 ? Math.hypot(p[i][0] - a[0], p[i][1] - a[1]) : Math.abs((b[0] - a[0]) * (a[1] - p[i][1]) - (a[0] - p[i][0]) * (b[1] - a[1])) / l; if (d > m) { m = d; mi = i; } }
+  return m > eps ? [...rdp(p.slice(0, mi + 1), eps).slice(0, -1), ...rdp(p.slice(mi), eps)] : [a, b];
+}
+function uebernehmen(p, eckig, zu) {
+  const l = p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0);
+  if (!eckig) {
+    zu = Math.hypot(p[0][0] - p.at(-1)[0], p[0][1] - p.at(-1)[1]) < Math.max(12, l * .08);
+    for (let k = 0; k < 3; k++) p = p.map((q, i) => i && i < p.length - 1 ? [(p[i - 1][0] + 2 * q[0] + p[i + 1][0]) / 4, (p[i - 1][1] + 2 * q[1] + p[i + 1][1]) / 4] : q);
+    if (zu) { const m = p.reduce((b, q, i) => q[0] < p[b][0] ? i : b, 0); p = [...p.slice(m), ...p.slice(1, m), p[m]]; }
+    p = rdp(p, 1.6); if (zu) p = p.slice(0, -1);
+  }
+  if (!zu && p[0][1] < p.at(-1)[1]) p = [...p].reverse();
+  const n = p.length; if (n < 2 || (zu && n < 3)) { zeichne(); return; }
+  if (zu) { const x = Math.min(...p.map(q => q[0])); if (x > 64) p = p.map(q => [q[0] - x + 58, q[1]]); }   // Form an den Spant schieben
+  const winkel = i => { const a = p[(i - 1 + n) % n], b = p[i], c = p[(i + 1) % n], w = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]); return Math.abs(Math.atan2(Math.sin(w), Math.cos(w))); };
+  S.punkte = p.map((q, i) => [...G.vonMM(S, q), eckig || (winkel(i) > 1.05 && (zu || (i && i < n - 1))) ? 1 : 0]);
+  S.zu = !!zu; S.tpl = 'eigen'; werkzeug('punkte'); zeigeWerte(); neu(); merken();
+}
+
+// ---------- Stabilität (rechnet nebenher) ----------
+let helfer = null, anfrage = 0; const offen = new Map();
+try { helfer = new Worker('./worker.js', { type: 'module' }); helfer.onmessage = e => { offen.get(e.data.id)?.(e.data.r); offen.delete(e.data.id); }; helfer.onerror = () => { helfer = null; for (const [id, f] of offen) f(undefined); offen.clear(); }; } catch { helfer = null; }
+async function festigkeit(s, e) {
+  if (!e.K.n) return null;
+  const d = { id: ++anfrage, polys: e.polys, dicke: s.dicke, last: G.fadenlast(s, e.K), o: G.halter(s).o, u: G.halter(s).u, zug: s.zug };
+  if (helfer) { const r = await new Promise(f => { offen.set(d.id, f); helfer.postMessage(d); }); if (r !== undefined) return r; }
+  await new Promise(f => setTimeout(f, 20)); return stabil(d);
+}
+async function stabilRechnen() { const e = erg, r = await festigkeit(S, e).catch(x => (console.error(x), null)); if (e !== erg) return; e.stab = r; pruefe(); zeichne(); }
+$('stark').onclick = async () => {                            // erst dicker, dann breiter, bis Faktor 2 erreicht ist
+  const b = $('stark'); b.disabled = true; b.textContent = 'Rechnet …'; const s = structuredClone(S), vor = JSON.stringify(S); let gut = false;
+  for (let i = 0; i < 16; i++) {
+    const r = await festigkeit(s, G.rippe(s)); if (!r) break; if (r.faktor >= 2 && r.weg <= 3) { gut = true; break; }
+    if (s.dicke < 12) s.dicke = Math.min(12, Math.max(s.dicke + .5, Math.ceil(s.dicke * (r.art === 'knick' ? Math.cbrt(2 / r.faktor) : 2 / r.faktor) * 2) / 2)); else if (s.band < 40) s.band = Math.min(40, s.band + 2.5); else break;
+  }
+  b.disabled = false; b.textContent = 'Automatisch verstärken';
+  if (JSON.stringify(S) !== vor) return; S.dicke = s.dicke; S.band = s.band; zeigeWerte(); neu(); merken();
+  $('stark-info').textContent = gut ? `Jetzt ${de(s.dicke, 1)} mm dick, Rahmen ${de(s.band, 1)} mm.` : 'Reicht auch mit größter Dicke und Breite nicht. Weniger Kerben, weniger Fadenzug oder eine rundere Form wählen.';
+};
+
+// ---------- Berechnen ----------
+let plan = 0, umfeld = '', teile = {};
+function neu() { $('stark-info').textContent = ''; if (!plan) plan = requestAnimationFrame(() => { plan = 0; rechne(); }); }
+function rechne() {
+  if (!bereit) { zeichne(); return; }
+  try { erg = G.rippe(S); } catch (e) { console.error(e); $('hinweis').textContent = 'Aus dieser Kontur entsteht kein Körper. Mit „Rückgängig“ zurück.'; return; }
+  zeichne(); pruefe(); raumNeu?.();
+  clearTimeout(rechne.t); rechne.t = setTimeout(umfeldBauen, 160); clearTimeout(rechne.s); rechne.s = setTimeout(stabilRechnen, 320);
+}
+const sch = () => [S.typ, S.anzahl, S.dicke, S.spiel, S.staebe, S.fassung, S.kabel, S.deckH, ...G.ARTEN.flatMap(a => (a.eigene || []).map(e => S[e[1]])), S.oD, S.oI, S.oH, S.uD, S.uI, S.uH, S.oForm, S.uForm, S.schraubH, S.schraubT, ...Object.keys(S).filter(k => /^l[A-Z]/.test(k)).map(k => S[k])].join();
+function umfeldBauen() { const k = sch(); if (k === umfeld) return; teile = { ring: G.ring(S), liste: G.art(S).teile(S).map(x => ({ ...x, mesh: x.netz() })), typ: S.typ, loch: G.lochbild(S) }; zeigeLochbild(); umfeld = k; pruefe(); raumUmfeld?.(); }
+function zeigeLochbild() {
+  const l = teile.loch, r = l.ra + 4, sv = $('draufsicht'); sv.setAttribute('viewBox', `${-r} ${-r} ${2 * r} ${2 * r}`);
+  sv.innerHTML = `<path d="${l.polys.map(p => 'M' + p.map(q => q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2)).join('L') + 'Z').join('')}" fill="var(--nuss)" fill-rule="evenodd"/>`;
+}
+function pruefe() {
+  const K = erg.K, A = G.art(S), hg = A.haengt, H = G.halter(S), x = Math.max(...erg.umriss.map(p => p[0])), sze = A.szene(S), z0 = Math.min(hg ? H.u.v : sze.boden, ...erg.umriss.map(p => p[1])), z1 = Math.max(...erg.umriss.map(p => p[1]), H.o.z + S.oH / 2), bett = S.bett.split('x').map(Number), [bx, by] = bett, of = hg ? H.u : H.o, dmax = Math.max(H.o.ra * 2, H.u.ra * 2 + (hg ? 0 : A.frei ? 4 : 20));
+  const n = S.anzahl, DICHTE = { PLA: 1.24, PETG: 1.27 }, liste = teile.typ === S.typ ? teile.liste : [], gR = erg.flaeche * S.dicke / 1000 * 1.24 * .79, gK = (teile.ring?.vol ?? 49000) / 1000 * 1.24 * .79, gF = K.laenge * 1.1 * (S.kordel / 1.5) ** 2;
+  const g = { PLA: n * gR + gK, PETG: 0 }, massen = [[n * gR, erg.sz], [gK, of.z], [gF, erg.sz], [130, G.deck(S) + 20]];
+  for (const q of liste) { const m = q.mesh.vol / 1000 * DICHTE[q.mat] * q.dichte; g[q.mat] += m; massen.push([m, q.sz]); } for (const q of A.zukauf?.(S) || []) massen.push([q.g, q.sz]);
+  const gewicht = massen.reduce((a, q) => a + q[0], 0), sz = massen.reduce((a, q) => a + q[0] * q[1], 0) / gewicht - z0, kipp = A.fuss ? Math.atan(A.fuss(S) / sz) * 180 / Math.PI : 90, eur = m => `ca. ${de(m)} g, ${de(m * .015, 2)} €`;      // Filament 15 € je kg
+  $('werte').innerHTML = [['Lampe Ø × Höhe', `${de(2 * x)} × ${de(z1 - z0)} mm`], ['PLA', eur(g.PLA)], ['PETG', eur(g.PETG)], ...(A.werte?.(S, de) || []), ['Kordel', `ca. ${de(K.laenge)} m`], ['Kerben, Abstand', `${K.n}, ${de(K.teilung, 1)} mm`]].map(q => `<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join('');
+  const L = [], ok = (g, a, b) => L.push([g, g ? a : b]);
+  const schlupf = K.schlupf.filter(Boolean).length;
+  if (erg.W.includes('lose')) ok(false, '', 'Ein Teil der Form hängt nicht am Spant und wurde entfernt.');
+  if (erg.W.includes('zerteilt')) ok(false, '', 'Der Rahmen zerfällt. Form breiter machen oder Rahmenbreite ändern.');
+  if (!K.n) ok(false, '', 'Kein Platz für Kerben. Die Form muss weiter nach außen reichen.');
+  else {
+    if (K.n < S.kerben) ok(false, '', `Nur ${K.n} von ${S.kerben} Kerben passen auf die Kontur.`);
+    ok(!schlupf, 'Faden zieht sich überall in die Kerben.', `${schlupf} Kerben, aus denen der Faden rutschen kann (rot markiert).`);
+    ok(!K.stoss, 'Faden läuft frei an den Haltern vorbei.', `${K.stoss} Fäden je Feld stoßen oben oder unten an den Halter.`);
+    const B = A.birne, ab = K.minR - B.d / 2; ok(ab >= B.luft, `Abstand Faden zu Birne (Ø ${B.d}): ca. ${de(ab)} mm.`, `Faden nur ca. ${de(Math.max(0, ab))} mm neben der Birne (Ø ${B.d}). Mindestens ${B.luft} mm einhalten, mehr Rippen nehmen.`);
+  }
+  ok(G.passt(erg.umriss, bx, by), 'Rippe passt aufs Druckbett.', 'Rippe ist zu groß für das Druckbett.');
+  if (dmax > Math.min(bx, by) - 4) ok(false, '', `${A.namen.obenKurz} oder ${A.namen.untenKurz} mit Ø ${de(dmax)} mm passt nicht aufs Druckbett.`);
+  if (of.ri * 2 < A.birne.d + 6) ok(false, '', `Ringöffnung unter ${A.birne.d + 6} mm: Eine Birne mit Ø ${A.birne.d} lässt sich nicht mehr wechseln.`);
+  if (H.o.v - H.u.b < 30) ok(false, '', 'Ring oben und unten liegen zu nah beieinander.');
+  if (A.fuss) ok(kipp >= 15, `Kippt überschlägig erst ab ${de(kipp)}° Neigung.`, `Kopflastig: kippt überschlägig schon ab ${de(kipp)}° Neigung.`);
+  const sr = G.geschraubt(S);
+  if (sr) { L.push([1, `Schrauben: ${S.anzahl} × M3 × ${G.schraube(H.o, 6.8)} oben, ${S.anzahl} × M3 × ${G.schraube(H.u, 8.8)} unten.`]); if (S.dicke < 6) ok(false, '', 'Für M3-Schrauben die Rippe mindestens 6 mm dick machen.'); }
+  const lo = teile.typ === S.typ && teile.loch;
+  if (lo) {
+    const was = A.namen.deck;
+    if (lo.zerfallen) ok(false, '', `${was}: Löcher trennen die Platte in mehrere Teile.`);
+    else {
+      if (S.lForm !== 'keine' && lo.platz < 1.5) ok(false, '', `${was}: kein Platz für Löcher. Randabstände, Reihen oder Stege verringern.`);
+      if (lo.eng) ok(false, '', `${was}: Stege zu breit, für die Löcher bleibt kein Platz. Weniger Löcher oder schmalere Stege nehmen.`);
+      if (lo.duenn) ok(false, '', `${was}: Stege unter 2,4 mm. Weniger oder schmalere Löcher nehmen.`);
+      if (lo.offen < 300) ok(false, '', `${was}: nur ${de(lo.offen / 100, 1)} cm² Lüftung. Wärme staut sich an der Fassung, mindestens 3 cm² vorsehen.`);
+      else L.push([1, `Lüftung: ${lo.zahl} Löcher, ${de(lo.offen / 100, 1)} cm².${lo.beschnitten ? ` ${lo.beschnitten} davon an Rand oder Rippenschlitzen gekürzt.` : ''}${lo.rippensteg ? ` Steg an den Rippen in der äußeren Reihe ${de(lo.rippensteg, 1)} mm, damit Schlitz und Schraube Platz haben.` : ''}`]);
+
+    }
+  }
+  A.pruefung?.(S, { ok, info: t => L.push([1, t]), fehler: t => L.push([0, t]), de, schirm: n * gR + gK + gF + g.PETG, gewicht, hoehe: z1 - z0, kipp, loch: lo, bett });
+  const st = erg.stab; $('stark').hidden = !st || (st.faktor >= 2 && st.weg <= 3);
+  if (st === undefined) L.push([1, 'Stabilität wird gerechnet …']);
+  else if (!st) L.push([0, 'Stabilität lässt sich für diese Form nicht rechnen.']);
+  else {
+    const wo = { biegung: 'Biegung im Rahmen', knick: 'seitliches Ausknicken', halter: 'Steckschlitz' }[st.art];
+    ok(st.faktor >= 2, `Stabilität geschätzt ausreichend: Faktor ${de(st.faktor, 1)} (Ziel 2), schwächster Punkt ${wo}.`, `Zu schwach: Faktor ${de(Math.floor(st.faktor * 10) / 10, 1)} statt 2, schwächster Punkt ${wo}.`);
+    ok(st.weg <= 3, `Verformung auf Dauer ca. ${de(st.weg, 1)} mm.`, `Verformt sich auf Dauer ca. ${de(st.weg, 1)} mm (Ziel höchstens 3).`);
+  }
+  $('pruefung').replaceChildren(...L.sort((a, b) => a[0] - b[0]).map(([g, t]) => { const l = document.createElement('li'); l.textContent = t; if (!g) l.className = 'nein'; return l; }));
+  pruefe.schlecht = L.filter(q => !q[0]).length;
+}
+
+// ---------- Export ----------
+let dl = null; const speicher = window.claude?.use?.('downloads').then(d => dl = d, () => null);
+const J = () => JSON.stringify(JSON.parse(inhalt(S)), null, 1);
+function datei(art) {
+  if (plan) { cancelAnimationFrame(plan); plan = 0; rechne(); }
+  umfeldBauen(); const A = G.art(S), V = '_V' + S.stand, alle = [['rippe', `Rippe_${S.anzahl}x${V}.stl`, () => G.stl(erg.mesh, 'Rippe' + V)], ['ring', `Kronenring${V}.stl`, () => G.stl(teile.ring, 'Kronenring' + V)], ...teile.liste.map(q => [q.id, `${q.datei}${V}.stl`, () => G.stl(q.mesh, q.datei + V, q.druck)])];
+  if (art === 'json') return [`${(S.pname || 'Fadenlampe_Projekt').replace(/[^\p{L}\d ._-]/gu, '').trim() || 'Fadenlampe_Projekt'}${V}.json`, J()];
+  if (art !== 'zip') { const q = alle.find(q => q[0] === art); return [q[1], q[2]()]; }
+  const sr = G.geschraubt(S), info = `${A.name}, Stand V${S.stand}\r\n\r\nRippe: ${S.anzahl} x drucken, PLA, 4 Wände, 60 % Füllung, flach liegend\r\nKronenring: 1 x, PLA, 4 Wände, 40 %\r\n${teile.liste.map(q => `${q.name}: 1 x, ${q.mat}, 4 Wände, ${q.fuellung}\r\n`).join('')}${sr ? `Schrauben je Rippe: oben M3 x ${G.schraube(G.halter(S).o, 6.8)}, unten M3 x ${G.schraube(G.halter(S).u, 8.8)}, zusammen ${2 * S.anzahl} Stück. Von Hand eindrehen, nicht überziehen. Erst schrauben, dann wickeln.\r\n` : ''}Keine Stützen vorgesehen.\r\n\r\nKordel: ${de(S.kordel, 1)} mm, ca. ${de(erg.K.laenge)} m, ${erg.K.n} Kerben je Rippe\r\nMuster: ${$('muster').selectedOptions[0].text}\r\n${G.wickelfolge(S, erg.K).kordeln > 1 ? 'Wickeln mit zwei Kordeln: A startet an Rippe 1 oben, B an Rippe 1 unten, rundenweise abwechselnd zur Mitte.' : 'Wickeln mit einer Kordel, Start an Rippe 1 in der obersten Kerbe.'} Schritt für Schritt in der Wickelhilfe des Generators.\r\nNur straff wickeln, höchstens ${S.zug} g Zug je Faden.\r\n\r\nNur LED, max. ${A.birne.watt} W. ${A.hinweise(S)}\r\nVor dem Betrieb von einer Elektrofachkraft ansehen lassen.\r\n\r\nPrüfung im Generator:\r\n${[...$('pruefung').children].map(l => '- ' + l.textContent).join('\r\n')}\r\n`;
+  return [`Fadenlampe${V}.zip`, G.zip([...alle.map(q => [q[1], q[2]()]), [`Rippe${V}.dxf`, G.dxf(erg.polys)], [`Fadenlampe_Projekt${V}.json`, J()], [`Hinweise${V}.txt`, '\ufeff' + info]])];
+}
+$('export').onclick = async () => { if (!erg) return; if (plan) { cancelAnimationFrame(plan); plan = 0; rechne(); } if (erg.stab === undefined) { clearTimeout(rechne.s); await stabilRechnen(); } $('ex-n').textContent = S.anzahl; $('ex-warn').textContent = pruefe.schlecht ? `Achtung: ${pruefe.schlecht} offene Punkte in der Prüfung.` : ''; $('meldung').textContent = `Nächster Stand: V${S.stand}`; $('dlg').showModal(); };
+$('zu').onclick = () => $('dlg').close();
+function exportKnoepfe() {                                     // ein Knopf je Teil der gewählten Lampenart
+  const l = G.art(S).teile(S); $('ex-t').textContent = l.filter(q => q.mat === 'PETG').map(q => q.name).join(' und ');
+  for (const b of document.querySelectorAll('[data-teil]')) b.remove();
+  for (const q of l) { const b = document.createElement('button'); b.dataset.teil = b.dataset.x = q.id; b.textContent = q.name + ' (STL)'; b.onclick = exportieren; document.querySelector('[data-x=json]').before(b); }
+}
+const exportieren = async e => { const b = e.currentTarget;
+  const m = $('pd').open ? $('p-meld') : $('meldung');
+  try {
+    const [filename, data] = datei(b.dataset.x);
+    if (window.claude?.use && !dl) dl = await speicher;
+    if (dl) await dl.save({ filename, data });
+    else if (!window.claude?.use) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9e3); }
+    else { m.textContent = 'Speichern ist in dieser Ansicht nicht möglich. Seite im Browser öffnen.'; return; }
+    m.textContent = `${filename} gespeichert.`;
+    if (b.dataset.x === 'zip') { S.stand++; hist[hi] = JSON.stringify(S); try { localStorage.setItem('rippen-generator', hist[hi]); } catch {} m.textContent += ` Der nächste Stand heißt V${S.stand}.`; }
+  } catch (e) { m.textContent = e?.code === 'declined' ? 'Nicht gespeichert.' : e?.code === 'rate_limited' ? 'Bitte kurz warten und erneut versuchen.' : 'Speichern hat nicht geklappt. Seite im Browser öffnen und erneut versuchen.'; console.error(e); }
+};
+for (const b of document.querySelectorAll('[data-x]')) b.onclick = exportieren;
+$('laden').onclick = () => $('datei').click();
+$('datei').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try {
+    const o = JSON.parse(await f.text()); if (!o || !Array.isArray(o.punkte)) throw 0; delete o.pid; uebernimm(saeubern(o)); $('p-feld').value = f.name.replace(/\.json$/i, '').slice(0, 60); $('p-meld').textContent = 'Datei geladen. Zum Behalten unter einem Namen speichern.'; listeZeigen();
+  } catch { $('p-meld').textContent = 'Das ist keine Projektdatei dieses Generators.'; } };
+
+// ---------- Projekte speichern ----------
+// Ablage im privaten Bereich des angemeldeten Kontos; ohne Zugriff darauf in diesem Browser
+const P = { ort: null, liste: new Map(), dauer: false, frist: 0 };
+const inhalt = s => { const { pid, pname, ...r } = s; return JSON.stringify(r); };
+const lokal = () => { try { const o = JSON.parse(localStorage.getItem('rippen-projekte')); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+const lokalSchreiben = o => localStorage.setItem('rippen-projekte', JSON.stringify(o));
+const eintrag = (id, d) => d && typeof d.daten === 'string' ? { id, name: String(d.name || 'Ohne Namen').slice(0, 60), daten: d.daten, zeit: +d.zeit || 0, wickel: typeof d.wickel === 'string' ? d.wickel : '' } : null;
+function lokalLesen() { for (const [id, d] of Object.entries(lokal())) { const e = eintrag(id, d); if (e && !P.liste.has(id)) P.liste.set(id, { ...e, lokal: true }); } }
+function projektTitel() {
+  const e = S.pid && P.liste.get(S.pid), offen = !e || e.daten !== inhalt(S); $('p-name').textContent = S.pid ? `${S.pname} V${S.stand}${!P.bereit ? '' : offen ? ' · nicht gespeichert' : ' · gespeichert'}` : '';
+}
+const datum = z => new Date(z).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+function listeZeigen() {
+  projektTitel(); if (!$('pd').open) return; const ul = $('p-liste');
+  ul.replaceChildren(...[...P.liste.values()].sort((a, b) => b.zeit - a.zeit).map(e => {
+    let s; try { s = saeubern(JSON.parse(e.daten)); } catch { s = null; } const li = document.createElement('li'); if (e.id === S.pid) li.className = 'jetzt';
+    const v = document.createElementNS(NS, 'svg'); v.setAttribute('viewBox', '-4 -4 96 108'); v.setAttribute('aria-hidden', 'true');
+    if (s) { const q = s.punkte.map(p => [p[0] * s.breite / s.rahmen * 100, 100 - p[1] * 100, p[2]]); let k = G.kurve(q, s.zu); if (!s.zu) k = [[0, q[0][1]], ...k, [0, q.at(-1)[1]]]; const p = document.createElementNS(NS, 'path'); p.setAttribute('d', 'M' + k.map(x => x[0].toFixed(1) + ' ' + x[1].toFixed(1)).join('L') + 'Z'); v.append(p); }
+    const t = document.createElement('div'), b = document.createElement('b'), m = document.createElement('small'); b.textContent = `${e.name} V${s?.stand ?? 1}`; m.textContent = `${s ? `${G.art(s).name}, ${s.anzahl} Rippen, ` : ''}${datum(e.zeit)}${e.lokal ? ', nur in diesem Browser' : ''}`; t.append(b, m);
+    const auf = document.createElement('button'), weg = document.createElement('button'); auf.type = weg.type = 'button'; auf.textContent = 'Öffnen'; auf.setAttribute('aria-label', `${b.textContent} öffnen`); auf.disabled = !s; weg.textContent = 'Löschen'; weg.className = 'rot'; weg.setAttribute('aria-label', `${b.textContent} löschen`);
+    auf.onclick = () => { s.pid = e.id; s.pname = e.name; try { if (e.wickel) localStorage.setItem('rippen-wickeln', e.wickel); else localStorage.removeItem('rippen-wickeln'); } catch {} W.sig = ''; uebernimm(s); $('pd').close(); };
+    weg.onclick = async () => { if (weg.dataset.sicher) { weg.disabled = true; await loeschenProjekt(e); } else { weg.dataset.sicher = 1; weg.textContent = 'Wirklich?'; setTimeout(() => { delete weg.dataset.sicher; weg.textContent = 'Löschen'; }, 4000); } };
+    li.append(v, t, auf, weg); return li;
+  }));
+  if (!P.liste.size) { const li = document.createElement('li'); li.style.display = 'block'; li.textContent = P.bereit ? 'Noch nichts gespeichert.' : 'Projekte werden geladen …'; ul.append(li); }
+}
+function uebernimm(s) { S = s; wahl = -1; werkzeug('punkte'); zeigeWerte(); neu(); merken(); projektTitel(); }
+function stempeln(alt, id, name) {                             // Projektzuordnung auch im Rückgängig-Verlauf nachziehen
+  S.pid = id; S.pname = name; hist = hist.map(j => { const o = JSON.parse(j); if (o.pid !== alt) return j; o.pid = id; o.pname = name; return JSON.stringify(o); });
+  hist[hi] = JSON.stringify(S); try { localStorage.setItem('rippen-generator', hist[hi]); } catch {}
+}
+async function sichern(name, neuesProjekt) {
+  if (P.dauer) return false; name = name.trim().slice(0, 60) || 'Ohne Namen'; const alt = S.pid; let id = alt;
+  P.dauer = true; for (const i of ['p-ok', 'p-neu', 'p-sichern']) $(i).disabled = true;
+  try {
+    if (neuesProjekt || !id) id = crypto.randomUUID?.() || 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const stand = neuesProjekt ? S.stand + 1 : S.stand, d = { name, daten: inhalt({ ...S, stand }), zeit: Date.now(), wickel: '' }; try { d.wickel = localStorage.getItem('rippen-wickeln') || ''; } catch {}
+    let nurHier = !P.ort; if (P.ort) try { await P.ort.doc(id).set(d); } catch (e) { console.error(e); if (e?.code === 'quota_exceeded') throw e; nurHier = true; }
+    if (nurHier) lokalSchreiben({ ...lokal(), [id]: d });
+    P.liste.set(id, { id, ...d, lokal: nurHier }); S.stand = stand; if (neuesProjekt) { S.pid = id; S.pname = name; merken(); } else stempeln(alt, id, name);
+    $('p-feld').value = name; $('p-meld').textContent = `„${name} V${stand}“ gespeichert${nurHier ? ', nur in diesem Browser' : ''}.`; return true;
+  } catch (e) { console.error(e); $('p-meld').textContent = 'Speichern hat nicht geklappt. Zur Sicherheit „Als Datei sichern“ nutzen.'; if (!$('pd').open) projekteAuf(true); return false; }
+  finally { P.dauer = false; for (const i of ['p-ok', 'p-neu', 'p-sichern']) $(i).disabled = false; listeZeigen(); }
+}
+async function loeschenProjekt(e) {
+  try { if (P.ort && !e.lokal) await P.ort.doc(e.id).delete(); const o = lokal(); if (o[e.id]) { delete o[e.id]; lokalSchreiben(o); } P.liste.delete(e.id); $('p-meld').textContent = `„${e.name}“ gelöscht.`; }
+  catch (x) { console.error(x); $('p-meld').textContent = 'Löschen hat nicht geklappt. Bitte erneut versuchen.'; } listeZeigen();
+}
+function projekteAuf(meldungBehalten) { $('p-feld').value = S.pname || $('p-feld').value; if (!meldungBehalten) $('p-meld').textContent = ''; $('p-neu').hidden = !S.pid; $('pd').showModal(); listeZeigen(); }
+$('p-auf').onclick = () => projekteAuf(); $('p-zu').onclick = () => $('pd').close();
+$('p-sichern').onclick = async () => { if (S.pid) await sichern(S.pname); else { projekteAuf(); $('p-meld').textContent = 'Namen eingeben und speichern.'; $('p-feld').focus(); } };
+$('p-form').onsubmit = async e => { e.preventDefault(); if (!$('p-feld').value.trim()) { $('p-meld').textContent = 'Bitte einen Namen eingeben.'; $('p-feld').focus(); return; } if (await sichern($('p-feld').value)) $('p-neu').hidden = false; };
+$('p-neu').onclick = () => sichern($('p-feld').value || S.pname || '', true);
+$('p-leer').onclick = () => { uebernimm(structuredClone(START)); $('p-feld').value = ''; $('pd').close(); };
+$('p-datei').onclick = () => document.querySelector('[data-x=json]').click();
+async function projekteLaden() {
+  lokalLesen(); if (!window.claude?.use) { P.bereit = true; listeZeigen(); return; }
+  P.frist = setTimeout(() => { P.bereit = true; if ($('pd').open && !P.liste.size) $('p-meld').textContent = 'Ablage im Konto gerade nicht erreichbar.'; listeZeigen(); }, 10000);
+  const [db, user] = await Promise.all([window.claude.use('db').catch(() => null), window.claude.use('user').catch(() => null)]), id = db && await user?.id?.();
+  if (!id) { clearTimeout(P.frist); P.bereit = true; listeZeigen(); return; }
+  const ort = db.collection('data/users/' + id); let erst = true;
+  ort.onSnapshot(q => {
+    for (const [k, e] of P.liste) if (!e.lokal && !q.metadata.fromCache) P.liste.delete(k); for (const d of q.docs) { const e = eintrag(d.id, d.data()); if (e) P.liste.set(d.id, e); }
+    if (!q.metadata.fromCache) { clearTimeout(P.frist); P.bereit = true; P.ort = ort; if (erst) { erst = false; umziehen(ort); } } listeZeigen();
+  }, e => { console.error(e); clearTimeout(P.frist); P.ort = null; P.bereit = true; listeZeigen(); });
+}
+async function umziehen(ort) {                                 // früher nur im Browser Gespeichertes ins Konto übernehmen
+  for (const [id, d] of Object.entries(lokal())) { const e = eintrag(id, d); if (!e) continue; try { const da = await ort.doc(id).get(); if (!da.exists || (+da.data().zeit || 0) < e.zeit) await ort.doc(id).set({ name: e.name, daten: e.daten, zeit: e.zeit, wickel: e.wickel }); const o = lokal(); delete o[id]; lokalSchreiben(o); const x = P.liste.get(id); if (x) x.lokal = false; } catch (x) { console.error(x); return; } } listeZeigen();
+}
+
+// ---------- Wickelhilfe ----------
+const W = { an: false, pos: 0, folge: null, spielt: 0, sig: '', zeige: null };       // pos = fertige Fadenstücke, beim Abspielen mit Bruchteil
+const wsig = () => [S.anzahl, S.muster, S.versatz, erg?.K.n, S.typ].join();
+function wickelNeu() {
+  if (!erg?.K.n) return; W.folge = G.wickelfolge(S, erg.K); const n = W.folge.schritte.length, sig = wsig();
+  if (sig !== W.sig) { W.sig = sig; W.pos = 0; try { const m = JSON.parse(localStorage.getItem('rippen-wickeln')); if (m?.sig === sig && m.pos > 0 && m.pos <= n) W.pos = Math.floor(m.pos); } catch {} }
+  W.pos = Math.min(W.pos, n); $('w-pos').max = n; wickelZeigen();
+}
+function wickelZeigen() {
+  const f = W.folge; if (!f) return; const N = f.schritte.length, n = S.anzahl, K = erg.K.n, j = Math.ceil(W.pos - 1e-9), x = f.schritte[j - 1], kn = f.kordeln > 1, name = i => kn ? `Kordel ${'AB'[i]}` : 'Kordel';
+  $('w-pos').value = j; $('w-z').disabled = $('w-rz').disabled = j < 1; $('w-v').disabled = $('w-rv').disabled = j >= N;
+  if (!x) $('w-text').textContent = kn ? `Start: Kordel A an Rippe 1 in Kerbe 1 festmachen, Kordel B an Rippe 1 in Kerbe ${K}.` : 'Start: Kordel an Rippe 1 in Kerbe 1 festmachen.';
+  else {
+    const y = f.schritte[j], w = y && y.kordel === x.kordel ? y : f.schritte.slice(j).find(q => q.kordel === x.kordel);
+    let t = `Rippe ${x.rippe + 1}, Kerbe ${x.von + 1} → Rippe ${x.ziel + 1}, Kerbe ${x.nach + 1}`;
+    if (j === N) t += '. Fertig, Enden an Rippe 1 festmachen.';
+    else if (y.start) t += w ? (y.kordel !== x.kordel ? `. ${name(x.kordel)} hinter Rippe 1 zu Kerbe ${w.von + 1} legen und parken, weiter mit ${name(y.kordel)}.` : `. Dann hinter Rippe 1 weiter zu Kerbe ${w.von + 1}.`) : `. ${name(x.kordel)} ist fertig, jetzt ${name(y.kordel)}.`;
+    $('w-text').textContent = t;
+  }
+  const c = x || f.schritte[0], je = f.je.map((g, i) => { let m = 0; for (let q = j - 1; q >= 0; q--) if (f.schritte[q].kordel === i) { m = f.schritte[q].meter; break; } return g - m; });
+  $('w-info').textContent = `${kn ? name(c.kordel) + ' · ' : ''}Runde ${c.runde} von ${f.runden} · Schritt ${j} von ${N} · Rest ${kn ? `A ${de(je[0], 1)} m, B ${de(je[1], 1)} m` : `${de(je[0], 1)} m`} · Kerben von oben gezählt`;
+  W.zeige?.();
+}
+function wickelZu(p, halt = true) { if (halt) spielen(false); W.pos = Math.max(0, Math.min(W.folge?.schritte.length || 0, p)); wickelZeigen(); wickelMerken(); }
+const wickelMerken = () => { try { localStorage.setItem('rippen-wickeln', JSON.stringify({ sig: W.sig, pos: Math.floor(W.pos) })); } catch {} };
+function spielen(an) {
+  cancelAnimationFrame(W.spielt); W.spielt = 0; $('w-spiel').textContent = an ? 'Pause' : 'Abspielen'; if (!an) { if (W.pos % 1) { W.pos = Math.ceil(W.pos); wickelZeigen(); } wickelMerken(); return; }
+  if (W.pos >= W.folge.schritte.length) W.pos = 0; let t0 = performance.now();
+  const lauf = t => { W.pos = Math.min(W.folge.schritte.length, W.pos + Math.min(100, t - t0) / 1000 * +$('w-tempo').value); t0 = t; wickelZeigen(); if (W.pos >= W.folge.schritte.length) spielen(false); else W.spielt = requestAnimationFrame(lauf); };
+  W.spielt = requestAnimationFrame(lauf);
+}
+$('w-pos').oninput = e => wickelZu(e.target.valueAsNumber);
+$('w-z').onclick = () => wickelZu(Math.ceil(W.pos) - 1); $('w-v').onclick = () => wickelZu(Math.floor(W.pos) + 1);
+$('w-rz').onclick = () => wickelZu((Math.ceil(W.pos / S.anzahl) - 1) * S.anzahl); $('w-rv').onclick = () => wickelZu((Math.floor(W.pos / S.anzahl) + 1) * S.anzahl);
+$('w-spiel').onclick = () => spielen(!W.spielt); $('w-farbe').onchange = () => wickelZeigen();
+for (const i of ['w-nah', 'w-fern']) { try { const v = localStorage.getItem('rippen-' + i); if (v) $(i).value = v; } catch {} $(i).addEventListener(i === 'w-nah' ? 'input' : 'change', () => { $('w-nah').disabled = $('w-fern').value === 'normal'; try { localStorage.setItem('rippen-' + i, $(i).value); } catch {} wickelZeigen(); }); }
+$('w-nah').disabled = $('w-fern').value === 'normal';
+addEventListener('keydown', e => {
+  if (!W.an || e.ctrlKey || e.metaKey || /INPUT|SELECT|BUTTON/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
+  if (e.key === 'ArrowRight') $('w-v').click(); else if (e.key === 'ArrowLeft') $('w-z').click(); else if (e.key === ' ') $('w-spiel').click(); else return; e.preventDefault();
+});
+
+// ---------- 3D ----------
+let raumNeu = null, raumUmfeld = null, raumEinpassen = null, einpassen = true;
+async function raum() {
+  const T = await import('three'), { OrbitControls } = await import('./vendor/OrbitControls.js'), el = $('raum');
+  const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.ACESFilmicToneMapping;
+  el.append(r.domElement); $('lade').remove();
+  const sz = new T.Scene(); sz.background = new T.Color('#2a1a10');
+  const k = new T.PerspectiveCamera(33, 1, 10, 6000); k.up.set(0, 0, 1); k.position.set(300, -820, 430);
+  const c = new OrbitControls(k, r.domElement); c.target.set(0, 0, 172); c.maxPolarAngle = Math.PI * .55; c.minDistance = 150; c.maxDistance = 2200; c.update();
+  const holz = new T.MeshStandardMaterial({ color: '#d8a466', roughness: .75, flatShading: true }), nuss = new T.MeshStandardMaterial({ color: '#80502f', roughness: .7, flatShading: true }), garn = new T.MeshStandardMaterial({ color: '#f4ecda', roughness: .9 });
+  const boden = new T.Mesh(new T.CircleGeometry(2600, 64), new T.MeshStandardMaterial({ color: '#8a6a50', roughness: .95 })); boden.receiveShadow = true; boden.position.z = -.5; sz.add(boden);
+  const wand = new T.Mesh(new T.PlaneGeometry(6000, 3000), new T.MeshStandardMaterial({ color: '#b99b80', roughness: 1 })); wand.rotation.x = Math.PI / 2; wand.position.set(0, 520, 1400); wand.receiveShadow = true; sz.add(wand);
+  const him = new T.HemisphereLight('#fff4e6', '#6b4a33', 1), sonne = new T.DirectionalLight('#fff3e0', 1.6); sonne.position.set(-500, -800, 1100); sz.add(him, sonne);
+  const lampe = new T.PointLight('#ffc98a', 0, 0, 1.1); lampe.position.set(0, 0, 216); lampe.castShadow = true; lampe.shadow.mapSize.set(1024, 1024); lampe.shadow.camera.near = 34; lampe.shadow.camera.far = 3000; lampe.shadow.bias = -.004; sz.add(lampe);
+  const glas = new T.MeshStandardMaterial({ color: '#fff3dc', emissive: '#ffd9a0', emissiveIntensity: 0, roughness: .4 }), birne = new T.Group();
+  const kug = new T.Mesh(new T.SphereGeometry(30, 32, 24), glas); kug.position.z = 76; const hals = new T.Mesh(new T.CylinderGeometry(24, 14, 26, 32), glas); hals.rotation.x = Math.PI / 2; hals.position.z = 44; const fas = new T.Mesh(new T.CylinderGeometry(21, 21, 34, 32), new T.MeshStandardMaterial({ color: '#e9e4db' })); fas.rotation.x = Math.PI / 2; fas.position.z = 16; birne.add(kug, hals, fas); sz.add(birne);
+  const kabel = new T.Group(), km = new T.MeshStandardMaterial({ color: '#e9e4db' }); { const a = new T.Mesh(new T.CylinderGeometry(3.2, 3.2, 1500, 16), km), b = new T.Mesh(new T.CylinderGeometry(8, 21, 32, 32), km); a.rotation.x = b.rotation.x = Math.PI / 2; a.position.z = 780; b.position.z = 18; kabel.add(a, b); } sz.add(kabel);
+  const geo = m => { let g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(m.v, 3)); g.setIndex(new T.BufferAttribute(m.i, 1)); g = g.toNonIndexed(); g.computeVertexNormals(); return g; };
+  let rippen = [], ring = null, koerper = [], rohr = null, faden = null; const zyl = new T.CylinderGeometry(1, 1, 1, 6, 1, true).rotateX(Math.PI / 2);
+  const an = i => $(i).getAttribute('aria-pressed') === 'true';
+  let ausst = 0; const male = () => { if (!ausst) ausst = requestAnimationFrame(() => { ausst = 0; r.render(sz, k); }); };
+  c.addEventListener('change', male);
+  // Eigener Mausrad-Zoom: OrbitControls springt bei Browser-Zoom unter 100 % sofort an den Anschlag
+  let ziel = 0, lauf = 0; const abstand = () => k.position.distanceTo(c.target);
+  const gleiten = () => {
+    const d = abstand(), n = Math.abs(ziel / d - 1) < .002 ? ziel : d * (ziel / d) ** .28;
+    k.position.sub(c.target).multiplyScalar(n / d).add(c.target); c.update(); male();
+    lauf = n === ziel ? 0 : requestAnimationFrame(gleiten);
+  };
+  el.addEventListener('wheel', e => {
+    e.preventDefault(); e.stopPropagation();
+    const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), w = Math.max(-120, Math.min(120, px)) * (e.ctrlKey ? 4 : 1);
+    ziel = Math.min(c.maxDistance, Math.max(c.minDistance, (lauf ? ziel : abstand()) * Math.exp(w * .0007)));
+    if (!lauf) lauf = requestAnimationFrame(gleiten);
+  }, { capture: true, passive: false });
+  c.addEventListener('start', () => { cancelAnimationFrame(lauf); lauf = 0; });
+  el.abstand = abstand;
+  // Wickelhilfe: eigene Fäden in Wickelreihenfolge, Rippennummern und Fadenspitze
+  let wick = null, grund = null, lagen = [], schild = [], drehe = 0; const wickMat = new T.MeshBasicMaterial({ color: '#fff', toneMapped: false });
+  const FARBE = { garn: new T.Color('#cdbb9c'), rot: new T.Color('#ff2a1a'), a: new T.Color('#ff3b2a'), b: new T.Color('#3f93ff') };
+  const spitze = new T.Mesh(new T.SphereGeometry(4.2, 20, 14), new T.MeshBasicMaterial({ color: '#ffd21f' })); spitze.visible = false; sz.add(spitze);
+  const nummer = i => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#f3d9a4'; x.beginPath(); x.arc(48, 48, 44, 0, 7); x.fill(); x.fillStyle = '#2a1a10'; x.font = '700 56px Barlow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(i + 1, 48, 52); const m = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false })); m.scale.setScalar(24); m.renderOrder = 9; return m; };
+  const wickBauen = () => {
+    if (wick) { sz.remove(wick); wick.dispose(); wick = null; } for (const x of schild) { sz.remove(x); x.material.map.dispose(); x.material.dispose(); } schild = []; if (!W.an || !W.folge) return;
+    const K = erg.K, da = 2 * Math.PI / S.anzahl, f = Array.from({ length: K.n }, (_, i) => G.feld(S, K, i).map(p => new T.Vector3(...p))), z = new T.Vector3(0, 0, 1);
+    lagen = W.folge.schritte.map(x => { const a = f[x.von][0].clone().applyAxisAngle(z, x.rippe * da), b = f[x.von][1].clone().applyAxisAngle(z, x.rippe * da); return [a, b]; });
+    wick = new T.InstancedMesh(zyl, wickMat, lagen.length); wick.castShadow = true; wick.frustumCulled = false; const o = new T.Object3D();
+    lagen.forEach(([a, b], i) => { const d = b.clone().sub(a), l = d.length(); o.position.copy(a).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(z, d.divideScalar(l)); o.scale.set(S.kordel / 2, S.kordel / 2, l); o.updateMatrix(); wick.setMatrixAt(i, o.matrix); wick.setColorAt(i, FARBE.garn); }); grund = wick.instanceMatrix.array.slice();
+    sz.add(wick); wick.userData.teil = -1;
+    const x = Math.max(...erg.umriss.map(p => p[0])), top = Math.max(...erg.umriss.map(p => p[1])); for (let i = 0; i < S.anzahl; i++) { const m = nummer(i); m.position.set(Math.cos(i * da) * x * .8, Math.sin(i * da) * x * .8, top + 16); sz.add(m); schild.push(m); }
+  };
+  const breiteSetzen = (i, w) => { const m = wick.instanceMatrix.array, o = i * 16; for (let q = 0; q < 6; q++) m[o + (q < 3 ? q : q + 1)] = grund[o + (q < 3 ? q : q + 1)] * w; if (!w) for (let q = 8; q < 11; q++) m[o + q] = 0; else for (let q = 8; q < 11; q++) m[o + q] = grund[o + q]; };     // Fadenstärke je Stück ändern
+  const setzeTeil = (i, teil) => { const [a, b] = lagen[i], z = new T.Vector3(0, 0, 1), o = new T.Object3D(), d = b.clone().sub(a), l = d.length(); o.position.copy(a).addScaledVector(d, teil / 2); o.quaternion.setFromUnitVectors(z, d.clone().divideScalar(l)); const u = i === Math.ceil(W.pos) - 1 ? 1.9 : 1; o.scale.set(S.kordel / 2 * u, S.kordel / 2 * u, Math.max(.01, l * teil)); o.updateMatrix(); wick.setMatrixAt(i, o.matrix); return a.clone().addScaledVector(d, teil); };
+  W.zeige = () => {
+    if (!wick || !W.an) return; const f = W.folge.schritte, j = Math.ceil(W.pos - 1e-9), art = $('w-farbe').value, akt = f[j - 1], teil = j ? W.pos - (j - 1) : 0;
+    wick.count = j; const alt = wick.userData.teil; if (alt >= 0 && alt < lagen.length && alt !== j - 1) setzeTeil(alt, 1);
+    if (j) { spitze.position.copy(setzeTeil(j - 1, teil)); wick.userData.teil = j - 1; } 
+    const nah = Math.max(0, $('w-nah').valueAsNumber || 0), fern = $('w-fern').value, da = j ? f[j - 1].gesamt - (1 - teil) * (f[j - 1].gesamt - (f[j - 2]?.gesamt || 0)) : 0;
+    for (let i = 0; i < j - 1; i++) breiteSetzen(i, fern === 'normal' || da - f[i].gesamt <= nah ? 1 : fern === 'duenn' ? .28 : 0);
+    for (let i = 0; i < j; i++) { const x = f[i]; wick.setColorAt(i, art === 'kordel' ? (x.kordel ? FARBE.b : FARBE.a) : art === 'erste' ? (x.runde === 1 ? FARBE.rot : FARBE.garn) : x.runde === akt.runde ? FARBE.rot : FARBE.garn); } wick.instanceColor.needsUpdate = wick.instanceMatrix.needsUpdate = true;
+    spitze.visible = !!j && !an('einzeln');
+    if (an('w-folgt')) { const w0 = Math.PI * 2 / S.anzahl, x = akt || f[0], ziel = (x.rippe + (W.spielt ? .3 + .4 * teil : .5)) * w0; dreheZu(ziel); }
+    male();
+  };
+  const dreheZu = ziel => {                                    // Kamera um die Lampe führen, Höhe und Abstand bleiben
+    W.ziel = ziel; if (drehe) return; const schritt = () => { const p = k.position.clone().sub(c.target), w = Math.atan2(p.y, p.x); let d = W.ziel - w; d = Math.atan2(Math.sin(d), Math.cos(d)); const q = Math.abs(d) < .004 ? d : d * .16, r0 = Math.hypot(p.x, p.y); k.position.x = c.target.x + r0 * Math.cos(w + q); k.position.y = c.target.y + r0 * Math.sin(w + q); c.update(); male(); drehe = Math.abs(d) < .004 || !W.an || !an('w-folgt') ? 0 : requestAnimationFrame(schritt); }; drehe = requestAnimationFrame(schritt);
+  };
+  $('w-folgt').onclick = () => { $('w-folgt').setAttribute('aria-pressed', !an('w-folgt')); wickelZeigen(); };
+  let vorher = null;                                           // Kamerastand vor der Wickelhilfe
+  const rahmen = () => {
+    const z = erg.umriss.map(p => p[1]), unten = G.haengt(S) || G.art(S).frei ? Math.min(...z, G.halter(S).u.v - 20) : 0, oben = Math.max(...z) + 30, breit = 2 * Math.max(...erg.umriss.map(p => p[0])), w = el.clientWidth, h = el.clientHeight, frei = Math.max(120, h - $('hilfe').offsetHeight - 60) / h, tn = Math.tan(k.fov * Math.PI / 360);
+    const d = Math.max((oben - unten) / 2 / tn / frei, breit / 2 / tn / (w / h)) * 1.06 + breit * .38, r = k.position.clone().sub(c.target).setZ(0).normalize(); c.target.set(0, 0, (oben + unten) / 2); k.position.set(r.x * d * .96, r.y * d * .96, c.target.z + d * .28); c.maxDistance = Math.max(2200, d * 1.5); c.update();
+  };
+  $('binden').onclick = () => { W.an = !W.an; $('faeden').disabled = W.an; $('binden').setAttribute('aria-pressed', W.an); $('hilfe').hidden = !W.an; if (W.an) { if (an('einzeln')) $('einzeln').setAttribute('aria-pressed', false); if (an('licht')) $('licht').setAttribute('aria-pressed', false); W.sig = W.sig || ''; wickelNeu(); wickBauen(); } else { spielen(false); wickBauen(); } versatz(); wand.visible = !W.an; if (W.an) { vorher = [k.position.clone(), c.target.clone()]; rahmen(); } else if (vorher) { k.position.copy(vorher[0]); c.target.copy(vorher[1]); c.update(); } sicht(); wickelZeigen(); };
+  const sicht = () => {
+    const e = an('einzeln'), l = an('licht') && !e; if (ring) ring.visible = !e; for (const q of koerper) q.visible = !e; if (rohr) rohr.visible = !e; birne.visible = !e; kabel.visible = !e && !!G.art(S).szene(S).pendel;
+    { const A = G.art(S), h = A.haengt, H = G.halter(S), rm = H.o.z, f = A.birne.d / 60, z = h ? rm + 2.5 : G.deck(S); birne.scale.set(f, f, h ? -f : f); birne.position.z = z; lampe.position.z = z + (h ? -76 : 76) * f; lampe.shadow.camera.near = 33 * f; kabel.position.z = rm; boden.position.z = A.szene(S).boden - .5; wand.position.z = A.szene(S).boden + 1400; if (ring) { const q = h ? H.u : H.o; ring.position.z = q.z - q.d / 2; } } if (faden) faden.visible = an('faeden') && !e && !W.an; if (wick) wick.visible = W.an && !e; for (const x of schild) x.visible = W.an && !e; spitze.visible = W.an && !e && W.pos > 0; rippen.forEach((x, i) => x.visible = !e || !i);
+    lampe.intensity = l ? 900 : 0; glas.emissiveIntensity = l ? 2.2 : 0; him.intensity = l ? (rohr ? 1.5 : .95) : 1.5; sonne.intensity = l ? .75 : 2; garn.emissive.set(l ? '#5a3c1c' : '#000'); male();
+  };
+  raumNeu = () => {
+    const g = geo(erg.mesh); rippen[0]?.geometry.dispose(); rippen.forEach(x => sz.remove(x)); rippen = [];
+    for (let i = 0; i < S.anzahl; i++) { const m = new T.Mesh(g, holz), h = new T.Group(); m.rotation.x = Math.PI / 2; m.position.y = S.dicke / 2; m.castShadow = m.receiveShadow = true; h.add(m); h.geometry = g; h.rotation.z = i * 2 * Math.PI / S.anzahl; sz.add(h); rippen.push(h); }
+    if (faden) { sz.remove(faden); faden.dispose(); }
+    const K = erg.K; faden = new T.InstancedMesh(zyl, garn, Math.max(1, K.n * S.anzahl)); faden.castShadow = true; const o = new T.Object3D(), a = new T.Vector3(), b = new T.Vector3(), z = new T.Vector3(0, 0, 1), q = new T.Matrix4(); let w = 0;
+    for (let i = 0; i < K.n; i++) { const f = G.feld(S, K, i); a.set(...f[0]); b.set(...f[1]); const d = b.clone().sub(a), l = d.length(); o.position.copy(a).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(z, d.divideScalar(l)); o.scale.set(S.kordel / 2, S.kordel / 2, l); o.updateMatrix(); for (let j = 0; j < S.anzahl; j++) faden.setMatrixAt(w++, q.makeRotationZ(j * 2 * Math.PI / S.anzahl).multiply(o.matrix)); }
+    faden.count = w; faden.frustumCulled = false; sz.add(faden); if (W.an) { spielen(false); wickelNeu(); wickBauen(); } sicht(); if (W.an) wickelZeigen();
+  };
+  raumUmfeld = () => {
+    for (const m of [ring, rohr, ...koerper]) if (m) { sz.remove(m); m.geometry.dispose(); } rohr = null; ring = new T.Mesh(geo(teile.ring), nuss);
+    koerper = teile.liste.map(q => { const m = new T.Mesh(geo(q.mesh), q.mat === 'PLA' ? holz : nuss); m.position.set(0, q.y || 0, q.z); return m; });
+    const ro = G.art(S).szene(S).rohr; if (ro) { rohr = new T.Mesh(new T.CylinderGeometry(ro.d / 2, ro.d / 2, ro.z1 - ro.z0, 40), new T.MeshStandardMaterial({ color: '#d6b36a', metalness: .35, roughness: .4 })); rohr.rotation.x = Math.PI / 2; rohr.position.z = (ro.z0 + ro.z1) / 2; }
+    for (const m of [ring, rohr, ...koerper]) if (m) { m.castShadow = m.receiveShadow = true; sz.add(m); } sicht(); if (einpassen) raumEinpassen();
+  };
+  // Lampe ins Bild rücken: ganz oder nur der Schirm
+  raumEinpassen = () => {
+    if (!erg) return; const sc = G.art(S).szene(S), H = G.halter(S), x = Math.max(...erg.umriss.map(p => p[0])); $('ganz').hidden = !sc.rohr; if (W.an) return; einpassen = false;
+    const ganz = !sc.rohr || an('ganz'), unten = ganz && !G.haengt(S) ? sc.boden : H.u.v - 60, oben = H.o.b + 20 + (ganz && sc.rohr ? 190 : 0), tn = Math.tan(k.fov * Math.PI / 360), d = Math.max((oben - unten) / 2 / tn * 1.15, x / tn / k.aspect * 1.1) + x * .6, r = k.position.clone().sub(c.target).setZ(0).normalize();
+    c.maxDistance = Math.max(2200, d * 1.8); c.target.set(0, 0, (unten + oben) / 2); k.position.set(r.x * d * .93, r.y * d * .93, c.target.z + d * (sc.rohr && ganz ? .2 : .37)); c.update(); male();
+  };
+  $('ganz').onclick = () => { $('ganz').setAttribute('aria-pressed', !an('ganz')); raumEinpassen(); };
+  for (const i of ['licht', 'einzeln', 'faeden']) $(i).onclick = () => { $(i).setAttribute('aria-pressed', !an(i)); sicht(); };
+  // Lampe über dem Bedienfeld der Wickelhilfe zeigen
+  function versatz() { const w = el.clientWidth, h = el.clientHeight, u = W.an ? $('hilfe').offsetHeight : 0; if (u) k.setViewOffset(w, h, 0, (u - 60) / 2, w, h); else k.clearViewOffset(); k.updateProjectionMatrix(); }
+  new ResizeObserver(() => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; r.setSize(w, h); k.aspect = w / h; k.fov = w / h < 1 ? 33 / Math.sqrt(w / h) : 33; versatz(); male(); }).observe(el);
+  $('ganz').setAttribute('aria-pressed', true); if (erg) raumNeu(); if (teile.ring) raumUmfeld();
+}
+
+// ---------- Start ----------
+async function start(d) {
+  let alt = d; if (!alt?.punkte) try { alt = JSON.parse(localStorage.getItem('rippen-generator')); } catch {}
+  if (alt) S = saeubern(alt);
+  zeigeWerte(); werkzeug('punkte'); merken(); projekteLaden().catch(e => { console.error(e); P.bereit = true; listeZeigen(); });
+  try { await G.init(); } catch (e) { console.error(e); $('hinweis').textContent = 'Der Geometriekern lädt in diesem Browser nicht. Bitte Chrome, Edge, Firefox oder Safari aktuell halten.'; return; }
+  bereit = true; exportKnoepfe(); rechne(); umfeldBauen();
+  raum().catch(e => { console.error(e); const l = $('lade'); if (l) l.textContent = 'Keine 3D-Vorschau möglich (WebGL fehlt). Zeichnen und Export gehen trotzdem.'; });
+}
+window.claude?.hot?.snapshot?.(() => S);
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
