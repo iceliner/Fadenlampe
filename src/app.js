@@ -541,12 +541,13 @@ async function raum() {
   const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap; r.toneMapping = T.ACESFilmicToneMapping;
   el.append(r.domElement); $('lade').remove();
   const sz = new T.Scene(); sz.background = new T.Color('#2a1a10');
-  const k = new T.PerspectiveCamera(33, 1, 10, 6000); k.up.set(0, 0, 1); k.position.set(300, -820, 430);
-  const c = new OrbitControls(k, r.domElement); c.target.set(0, 0, 172); c.maxPolarAngle = Math.PI * .55; c.minDistance = 150; c.maxDistance = 2200; c.update();
+  const k = new T.PerspectiveCamera(33, 1, 3, 9000); k.up.set(0, 0, 1); k.position.set(300, -820, 430);
+  const c = new OrbitControls(k, r.domElement); c.target.set(0, 0, 172); c.minPolarAngle = 0; c.maxPolarAngle = Math.PI; c.minDistance = 30;      // frei von ganz oben bis ganz unten c.maxDistance = 2200; c.update();
   const holz = new T.MeshStandardMaterial({ color: '#d8a466', roughness: .75, flatShading: true }), nuss = new T.MeshStandardMaterial({ color: '#80502f', roughness: .7, flatShading: true }), garn = new T.MeshStandardMaterial({ color: '#f4ecda', roughness: .9 });
   const boden = new T.Mesh(new T.CircleGeometry(2600, 64), new T.MeshStandardMaterial({ color: '#8a6a50', roughness: .95 })); boden.receiveShadow = true; boden.position.z = -.5; sz.add(boden);
   const wand = new T.Mesh(new T.PlaneGeometry(6000, 3000), new T.MeshStandardMaterial({ color: '#b99b80', roughness: 1 })); wand.rotation.x = Math.PI / 2; wand.position.set(0, 520, 1400); wand.receiveShadow = true; sz.add(wand);
   const him = new T.HemisphereLight('#fff4e6', '#6b4a33', 1), sonne = new T.DirectionalLight('#fff3e0', 1.6); sonne.position.set(-500, -800, 1100); sz.add(him, sonne);
+  const unten = new T.DirectionalLight('#fff3e0', 0); sz.add(unten, unten.target);                   // Aufhellung, sobald die Kamera unter der Lampe steht
   const lampe = new T.PointLight('#ffc98a', 0, 0, 1.1); lampe.position.set(0, 0, 216); lampe.castShadow = true; lampe.shadow.mapSize.set(1024, 1024); lampe.shadow.camera.near = 34; lampe.shadow.camera.far = 3000; lampe.shadow.bias = -.004; sz.add(lampe);
   const glas = new T.MeshStandardMaterial({ color: '#fff3dc', emissive: '#ffd9a0', emissiveIntensity: 0, roughness: .4 }), birne = new T.Group();
   const kug = new T.Mesh(new T.SphereGeometry(30, 32, 24), glas); kug.position.z = 76; const hals = new T.Mesh(new T.CylinderGeometry(24, 14, 26, 32), glas); hals.rotation.x = Math.PI / 2; hals.position.z = 44; const fas = new T.Mesh(new T.CylinderGeometry(21, 21, 34, 32), new T.MeshStandardMaterial({ color: '#e9e4db' })); fas.rotation.x = Math.PI / 2; fas.position.z = 16; birne.add(kug, hals, fas); sz.add(birne);
@@ -569,7 +570,7 @@ async function raum() {
   let gravur = null; const tinte = new T.MeshBasicMaterial({ color: '#3a2212', side: T.DoubleSide });
   let rippen = [], ring = null, koerper = [], rohr = null, faden = null; const zyl = new T.CylinderGeometry(1, 1, 1, 6, 1, true).rotateX(Math.PI / 2);
   const an = i => $(i).getAttribute('aria-pressed') === 'true';
-  let ausst = 0; const male = () => { if (!ausst) ausst = requestAnimationFrame(() => { ausst = 0; r.render(sz, k); }); };
+  let ausst = 0; const male = () => { if (!ausst) ausst = requestAnimationFrame(() => { ausst = 0; const tief = (c.target.z - k.position.z) / Math.max(1, k.position.distanceTo(c.target)); unten.intensity = Math.max(0, Math.min(1, tief * 2.5)) * 1.3; unten.position.copy(k.position); unten.target.position.copy(c.target); wand.visible = !W.an && tief < .15; r.render(sz, k); }); };
   c.addEventListener('change', male);
   // Eigener Mausrad-Zoom: OrbitControls springt bei Browser-Zoom unter 100 % sofort an den Anschlag
   let ziel = 0, lauf = 0; const abstand = () => k.position.distanceTo(c.target);
@@ -670,6 +671,9 @@ async function raum() {
     c.maxDistance = Math.max(2200, d * 1.8); c.target.set(0, 0, (unten + oben) / 2); k.position.set(r.x * d * .93, r.y * d * .93, c.target.z + d * (sc.rohr && ganz ? .2 : .37)); c.update(); male();
   };
   if (innerWidth <= 640) $('infos').setAttribute('aria-pressed', false);      // am Handy verdeckt die Infobox zu viel
+  // Feste Blickrichtungen, Abstand und Mittelpunkt bleiben
+  const BLICK = { schraeg: [.34, -.87, .37], vorn: [0, -1, 0], hinten: [0, 1, 0], links: [-1, 0, 0], rechts: [1, 0, 0], oben: [0, -.001, 1], unten: [0, -.001, -1] };
+  $('blick').onchange = e => { const b = BLICK[e.target.value]; e.target.value = ''; if (!b) return; if (W.an && an('w-folgt')) $('w-folgt').setAttribute('aria-pressed', false); cancelAnimationFrame(lauf); lauf = 0; const d = abstand(); k.position.copy(c.target).add(new T.Vector3(...b).normalize().multiplyScalar(d)); c.update(); male(); };
   $('infos').onclick = () => { $('infos').setAttribute('aria-pressed', !an('infos')); sicht(); };
   $('ganz').onclick = () => { $('ganz').setAttribute('aria-pressed', !an('ganz')); raumEinpassen(); };
   for (const i of ['licht', 'einzeln', 'faeden']) $(i).onclick = () => { $(i).setAttribute('aria-pressed', !an(i)); sicht(); };

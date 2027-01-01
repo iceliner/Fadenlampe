@@ -1,4 +1,4 @@
-# Rippen-Generator V16
+# Rippen-Generator V17
 
 Konfigurator für Fadenlampen aus dem 3D-Drucker: Form wählen oder zeichnen, Maße einstellen, STL exportieren.
 Lampenarten: Tischlampe, kleine Tischlampe, Hängelampe, Standleuchte.
