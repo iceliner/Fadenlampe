@@ -1,4 +1,4 @@
-# Rippen-Generator V15
+# Rippen-Generator V16
 
 Konfigurator für Fadenlampen aus dem 3D-Drucker: Form wählen oder zeichnen, Maße einstellen, STL exportieren.
 Lampenarten: Tischlampe, kleine Tischlampe, Hängelampe, Standleuchte.
@@ -27,7 +27,7 @@ npm run build
 | `src/fem.js` | Stabilitätsrechnung |
 | `src/werte.js` | alle Regler, Startwerte, Grenzen, Druckbetten, Birnen |
 | `src/assistent.js`, `src/bild.js` | Maske „Neues Projekt“ und Seitenansicht |
-| `src/wolle.js` | Garnmaterial, Farbarten, Farbvorlagen |
+| `src/wolle.js` | echte Garne mit Farbverlauf, Preis und Link |
 | `src/export.js` | Druckplatten, 3MF, Gewicht |
 | `src/app.js`, `src/index.html` | Oberfläche und 3D-Ansicht |
 

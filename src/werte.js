@@ -19,7 +19,7 @@ export const REGLER = [
   ['birne', 'birneD', 'Birne Ø', 25, 130, 1, 'mm'], ['birne', 'birneL', 'Birne Länge', 50, 190, 1, 'mm'], ['birne', 'fassung', 'Loch für Fassung', 20, 60, .5, 'mm'], ['birne', 'kabel', 'Kabelauslass', 5.5, 10, .5, 'mm'],
   ['faden', 'kerben', 'Rillen je Rippe', 5, 160, 1, ''], ['faden', 'kordel', 'Kordelstärke', .6, 5, .1, 'mm'], ['faden', 'rTief', 'Rillentiefe', 1, 15, .1, 'mm'], ['faden', 'zug', 'Fadenzug', 30, 300, 10, 'g'], ['versatz', 'versatz', 'Versatz', 5, 95, 1, '%'],
   ['kerbe', 'kBreit', 'Breiter als Kordel', .2, 2, .1, 'mm'], ['kerbe', 'kRand', 'Abstand am Ende', 3, 40, .5, 'mm'],
-  ['wolle', 'wRapport', 'Länge bis zur Wiederholung', .1, 50, .1, 'm'], ['wolle', 'wLauf', 'Lauflänge je Knäuel', 10, 1000, 5, 'm'],
+  ['wolle', 'wRapport', 'Länge eines Farbdurchlaufs', 5, 300, 1, 'm'], ['wolle', 'wStart', 'Verlauf beginnt bei', 0, 100, 1, '%'],
   ['nr', 'nJe', 'Jede wievielte Rille', 1, 20, 1, ''], ['nr', 'nPx', 'Textgröße Skala', 9, 40, 1, 'px'], ['nr', 'nPxA', 'Textgröße Start und Ziel', 12, 60, 1, 'px'],
   ['grav', 'gJe', 'Jede wievielte Rille', 1, 20, 1, ''], ['grav', 'gH', 'Schrifthöhe', 2.5, 12, .5, 'mm'], ['grav', 'gT', 'Gravurtiefe', .2, 1.5, .1, 'mm'],
   ['pass', 'spiel', 'Spiel in Schlitzen', .1, .8, .05, 'mm'],
@@ -76,7 +76,7 @@ export function saeubern(o) {                                // geladene Daten n
   if (o.ringform === 'eckig') s.oForm = s.uForm = 'eckig';
   for (const k in WAHL) if (WAHL[k].includes(o[k])) s[k] = o[k]; s.lVersetzt = o.lVersetzt === true; s.lGleich = o.lGleich !== false; s.schraubH = o.schraubH !== false; s.schraubT = o.schraubT === true;
   if (['kreuz', 'parallel', 'versetzt'].includes(o.muster)) s.muster = o.muster;
-  garnSaeubern(s, o); s.nAlle = o.nAlle === true; s.nRip = o.nRip !== false; s.gAn = o.gAn === true;
+  garnSaeubern(s, o); if (!o.wGarn) { s.wRapport = START.wRapport; s.wStart = 0; } s.nAlle = o.nAlle === true; s.nRip = o.nRip !== false; s.gAn = o.gAn === true;
   if (BETTEN.some(x => x[0] === o.bett)) s.bett = o.bett;
   s.fenster = o.fenster !== false; s.strebe = o.strebe === true; s.zu = !!o.zu;
   if (Array.isArray(o.punkte) && o.punkte.length > 1 && o.punkte.length < 400 && o.punkte.every(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) < 9 && Math.abs(p[1]) < 9)) s.punkte = o.punkte.map(p => [p[0], p[1], p[2] ? 1 : 0]);
