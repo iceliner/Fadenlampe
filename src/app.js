@@ -104,6 +104,8 @@ function garnZeigen() {
   const g = garnWahl(S), uni = g.farben.length < 2; for (const b of $('wGarne').children) b.setAttribute('aria-pressed', b.dataset.garn === g.id);
   $('wName').textContent = garnName(S); $('wPreis').textContent = `100 % Wolle, 150 g = ca. ${LAUF} m, ab ${de(g.preis, 2)} €`; $('wLink').href = g.url; $('z-wRapport').hidden = $('z-wStart').hidden = $('wInfo').hidden = uni; $('wInfo').textContent = 'Der Hersteller nennt die Länge eines Durchlaufs nicht. 60 m ist ein Schätzwert, am Knäuel nachmessen.';
 }
+for (const k of ['nAlle', 'nRip', 'gAn']) $(k).onchange = e => { S[k] = e.target.checked; zeigeWerte(); neu(); merken(); };
+$('w-nr').onchange = e => { S.nArt = e.target.value; zeigeWerte(); neu(); merken(); };
 for (const i of ['fenster', 'strebe']) $(i).onchange = e => { S[i] = e.target.checked; zeigeWerte(); neu(); merken(); };
 
 for (const v of G.VORLAGEN) {
