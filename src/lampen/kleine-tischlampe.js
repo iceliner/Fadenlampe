@@ -8,7 +8,7 @@ registriere({
   birne: { d: 45, l: 84, name: 'E14', watt: 4, luft: 18 },
   namen: { oben: 'Ring oben', obenKurz: 'Ring', unten: 'Sockel', untenKurz: 'Sockel', deck: 'Sockeldeck' },
   regler: ['deckH', 'kabel', 'oI', 'uH', ...sockelRegler.map(r => r[1])], eigene: sockelRegler,
-  start: { birneD: 45, birneL: 84, deckH: 95, hoehe: 124, rahmen: 150, breite: 78, band: 14, dicke: 7, kerben: 44, oD: 104, oI: 62, uD: 100, uI: 58, fassung: 28.5, staebe: 12, lBreite: 5, lInnen: 5, lAussen: 15 },
+  start: { birneD: 45, birneL: 84, deckH: 95, hoehe: 124, rahmen: 150, breite: 78, band: 15, dicke: 4, kerben: 44, oD: 104, oI: 62, uD: 100, uI: 58, fassung: 28.5, staebe: 12, lBreite: 5, lInnen: 5, lAussen: 15 },
   grenzen: { uH: [5, 10], deckH: [70, 160], hoehe: [60, 220], rahmen: [70, 260], breite: [25, 140], oD: [80, 180], uD: [86, 180], oI: [30, 138], uI: [30, 138], fassung: [20, 44], staebe: [5, 18] },
   koerper: sockelForm,
   teile: s => [sockelEintrag(s)],

@@ -1,6 +1,6 @@
 import * as G from './geo.js';
 import { stabil } from './fem.js';
-import { REGLER, START, WAHL, BETTEN, BIRNEN, EX, EXGRENZEN, bettMass, dateiname, exSaeubern, grenze, setze, artWechseln, saeubern, gesamt, setzeDurchmesser, setzeSchirm, setzeHoehe, hoehenRegler, skaliere, vorlageAnwenden } from './werte.js';
+import { einmitten, VERB, REGLER, START, WAHL, BETTEN, BIRNEN, EX, EXGRENZEN, bettMass, dateiname, exSaeubern, grenze, setze, artWechseln, saeubern, gesamt, setzeDurchmesser, setzeSchirm, setzeHoehe, hoehenRegler, skaliere, vorlageAnwenden } from './werte.js';
 import { gramm, grenzen, vereint, platten, plattenNetz, dreimf } from './export.js';
 import { assistent, vorlagenBild, zuGross, einpassen as aufsBett } from './assistent.js';
 import { birnenPfad } from './bild.js';
@@ -47,6 +47,11 @@ for (const [g, k, name, a, b, st, eh] of REGLER) {
 const BESONDERS = [...new Set(G.ARTEN.flatMap(a => a.regler))].filter(k => k !== 'uForm');              // nur bei manchen Arten sichtbar
 function ausVorlage() { if (S.tpl === 'eigen') return; vorlageAnwenden(S); wahl = -1; }
 
+const VERBTEXT = { steck: 'Rippe und Platte stecken ineinander, der Faden hält alles zusammen. Lässt sich auch kleben.', klemm: 'Kleine Noppen im Schlitz der Rippe drücken auf die Platte. Hält ohne Teile, sitzt strammer als nur gesteckt.', stift: 'Ein Stück Filament (1,75 mm) geht senkrecht durch Rippe und Platte. Passt ab 4 mm Rippendicke.', m3: 'Eine M3-Schraube je Verbindung. Braucht einen höheren Block und mindestens 6 mm Rippendicke.' };
+function rilleZeigen() {                                     // Querschnitt der Rille mit Faden, außen ist rechts
+  const q = G.rillenProfil(S), T = Math.max(q.kt + 1.2, 4), h = Math.max(T * .77, S.kordel + S.kBreit + 2), p = q.profil.map(([a, b]) => [-Math.max(a, 0), b]), d = [...p, ...[...p].reverse().map(([a, b]) => [a, -b])].map(a => a.map(x => x.toFixed(2)).join(' ')).join('L');
+  $('r-skizze').innerHTML = `<svg viewBox="${-T} ${-h / 2} ${T + .8} ${h}" role="img" aria-label="Querschnitt der Rille"><path d="M${-T} ${-h}H0V${h}H${-T}Z" fill="var(--holz)"/><path d="M${d}Z" fill="var(--blatt)"/><circle cx="${-q.lage}" cy="0" r="${S.kordel / 2}" fill="var(--akz)"/></svg><span>Engste Stelle ${de(q.eng, 2)} mm<br>Kordel ${de(S.kordel, 1)} mm<br>Außen ist rechts</span>`;
+}
 // Gesamtmaße: wirken auf mehrere Werte zugleich
 const GESAMT = [['d', 'Durchmesser gesamt', s => gesamt(s).d, setzeDurchmesser, 120, 640], ['schirm', 'Schirmhöhe', s => gesamt(s).schirm, setzeSchirm, 70, 420], ['h', 'Gesamthöhe', s => gesamt(s).h, setzeHoehe, 130, 2200]];
 for (const [k, name, , f, a, b] of GESAMT) {
@@ -64,7 +69,7 @@ try { const o = JSON.parse(localStorage.getItem('rippen-rubriken')); if (Array.i
 for (const d of RUB) d.addEventListener('toggle', () => { try { localStorage.setItem('rippen-rubriken', JSON.stringify(RUB.filter(x => x.open).map(x => x.id))); } catch {} $('alle').textContent = RUB.some(x => x.open) ? 'Alle zuklappen' : 'Alle aufklappen'; });
 $('alle').onclick = () => { const auf = !RUB.some(x => x.open); for (const d of RUB) d.open = auf; };
 function kopfzeilen() {
-  const A = G.art(S), g = gesamt(S), t = { art: A.name, form: G.VORLAGEN.find(v => v.id === S.tpl)?.name || 'Eigene Form', groesse: `Ø ${de(g.d)} × ${de(g.h)} mm`, rippe: `${S.anzahl} × ${de(S.dicke, 1)} mm`, o: `Ø ${de(S.oD)}, ${de(S.oH, 1)} dick`, u: A.haengt ? `Ø ${de(S.uD)}, ${de(S.uH, 1)} dick` : `Ø ${de(S.uD)}${A.regler.includes('deckH') ? `, ${de(S.deckH)} hoch` : ''}`, mast: 'mastL' in S ? `Ø ${de(S.mastD)} × ${de(S.mastL)} mm` : '', luft: $('lForm').selectedOptions[0]?.text || '', birne: `Ø ${de(S.birneD)} × ${de(S.birneL)} mm`, faden: `${S.kerben} Rillen, ${de(S.rTief, 1)} mm tief`, pass: `${de(S.spiel, 2)} mm Spiel`, nr: `${{ skala: [S.nJe && `Zahl ${S.nJe}`, S.nStr && `Strich ${S.nStr}`].filter(Boolean).join(', ') || 'ohne Skala', akt: 'Start und Ziel', aus: 'aus' }[S.nArt]}${S.gAn || S.gRing ? ', graviert' : ''}`, wolle: `Kauni ${garnWahl(S).id}`, druck: S.bett === 'ohne' ? 'ohne Begrenzung' : bettMass(S).slice(0, 2).join(' × ') };
+  const A = G.art(S), g = gesamt(S), t = { art: A.name, form: G.VORLAGEN.find(v => v.id === S.tpl)?.name || 'Eigene Form', groesse: `Ø ${de(g.d)} × ${de(g.h)} mm`, rippe: `${S.anzahl} × ${de(S.dicke, 1)} mm`, o: `Ø ${de(S.oD)}, ${de(S.oH, 1)} dick`, u: A.haengt ? `Ø ${de(S.uD)}, ${de(S.uH, 1)} dick` : `Ø ${de(S.uD)}${A.regler.includes('deckH') ? `, ${de(S.deckH)} hoch` : ''}`, mast: 'mastL' in S ? `Ø ${de(S.mastD)} × ${de(S.mastL)} mm` : '', luft: $('lForm').selectedOptions[0]?.text || '', birne: `Ø ${de(S.birneD)} × ${de(S.birneL)} mm`, faden: `${S.kerben} Rillen, ${de(S.rTief, 1)} mm tief`, pass: VERB.find(v => v[0] === G.verbindung(S))[1], nr: S.gAn ? [S.gJe && `Zahl ${S.gJe}`, S.gStr && `Strich ${S.gStr}`].filter(Boolean).join(', ') || 'leer' : S.gRing ? 'nur Rippennummern' : 'aus', wolle: `Kauni ${garnWahl(S).id}`, druck: S.bett === 'ohne' ? 'ohne Begrenzung' : bettMass(S).slice(0, 2).join(' × ') };
   for (const k in t) $('k-' + k).textContent = t[k];
 }
 function zeigeWerte(ohne) {
@@ -78,7 +83,7 @@ function zeigeWerte(ohne) {
   const A = G.art(S); for (const [, k] of REGLER) if (k !== 'a' && k !== 'b') { const [a, b] = grenze(k, S); for (const i of ['s-', 'n-']) { $(i + k).min = a; $(i + k).max = b; } }
   for (const k of BESONDERS) $('z-' + k).style.display = A.regler.includes(k) ? '' : 'none'; $('rub-mast').hidden = !A.abschnitt; if (A.abschnitt) $('h-mast').textContent = A.abschnitt;
   $('h-o').textContent = A.namen.oben; $('h-u').textContent = A.namen.unten;
-  for (const k in WAHL) $(k).value = S[k]; $('lVersetzt').checked = S.lVersetzt; $('lGleich').checked = S.lGleich; $('schrauben').checked = G.geschraubt(S); $('z-uForm').hidden = !A.regler.includes('uForm'); $('h-l').textContent = 'Lüftung: ' + A.namen.deck; $('lueft').hidden = S.lForm === 'keine';
+  for (const k in WAHL) if ($(k)) $(k).value = S[k]; $('lVersetzt').checked = S.lVersetzt; $('lGleich').checked = S.lGleich; $('verb').value = G.verbindung(S); $('mittig').checked = S.mittig; $('verb-info').textContent = VERBTEXT[G.verbindung(S)]; for (const k of ['hoehe', 'oL', 'uL']) $('z-' + k).hidden = S.mittig; $('z-zwick').hidden = S.rForm === 'einfach'; $('z-hals').hidden = S.rForm !== 'engpass'; rilleZeigen(); $('z-uForm').hidden = !A.regler.includes('uForm'); $('h-l').textContent = 'Lüftung: ' + A.namen.deck; $('lueft').hidden = S.lForm === 'keine';
   const feld = S.lTeilung === 'feld', pk = S.lPaket > 1; const stg = S.lMass === 'steg', gl = stg && S.lGleich; for (const [k, da] of [['lBreite', !stg], ['lGleich', stg], ['lStegU', stg], ['lStegP', stg && !gl && pk], ['lStegR', stg && !gl && feld], ['lSteg', S.lReihen > 1 && !gl], ['lVersetzt', S.lReihen > 1], ['lAnzahl', !feld], ['lProFeld', feld], ['lGrad', S.lTeilung === 'grad' || (feld && S.lProFeld > 1 && !stg)], ['lDreh', !(feld && stg)], ['lEinheit', pk && !stg], ['lPgrad', pk && !stg && S.lEinheit === 'grad'], ['lPmm', pk && !stg && S.lEinheit === 'mm']]) $('z-' + k).hidden = !da;
   $('n-lStegU').labels[0].querySelector('b').textContent = gl ? 'Steg' : pk ? 'Steg zwischen Paketen' : 'Steg zwischen Löchern'; $('n-lAnzahl').labels[0].querySelector('b').textContent = pk ? 'Anzahl Pakete' : 'Anzahl Löcher'; $('n-lProFeld').labels[0].querySelector('b').textContent = pk ? 'Pakete je Rippenfeld' : 'Löcher je Rippenfeld';
   for (const b of $('typ').children) b.setAttribute('aria-pressed', b.dataset.typ === S.typ);
@@ -86,19 +91,21 @@ function zeigeWerte(ohne) {
   for (const k of ['bettX', 'bettY', 'bettZ']) $('z-' + k).style.display = S.bett === 'eigen' ? '' : 'none'; $('birne').value = BIRNEN.some(b => b[0] === `${S.birneD}x${S.birneL}`) ? `${S.birneD}x${S.birneL}` : 'eigen';
   $('muster').value = S.muster; $('bett').value = S.bett; $('fenster').checked = S.fenster; $('strebe').checked = S.strebe; $('strebe').disabled = !S.fenster;
   for (const b of $('vorlagen').children) b.setAttribute('aria-pressed', b.dataset.t === S.tpl);
-  for (const k of ['nAlle', 'nRip', 'gAn', 'gRing']) $(k).checked = S[k]; $('w-nr').value = S.nArt; for (const [k, da] of [['nJe', S.nArt === 'skala'], ['nStr', S.nArt === 'skala'], ['nPx', S.nArt === 'skala'], ['nAlle', S.nArt === 'skala'], ['nPxA', S.nArt !== 'aus'], ['gJe', S.gAn], ['gStr', S.gAn], ['gSL', S.gAn && S.gStr > 0], ['gH', S.gAn && S.gJe > 0], ['gT', S.gAn || S.gRing], ['gRH', S.gRing], ['gSeite', S.gAn]]) $('z-' + k).hidden = !da;
-  for (const b of document.querySelectorAll('.sprung button')) b.setAttribute('aria-pressed', S[b.dataset.k] === +b.dataset.w);
+  for (const k of ['gAn', 'gRing']) $(k).checked = S[k]; $('w-nr').value = S.nArt; for (const [k, da] of [['gJe', S.gAn], ['gStr', S.gAn], ['gSL', S.gAn && S.gStr > 0], ['gH', S.gAn && S.gJe > 0], ['gT', S.gAn || S.gRing], ['gRH', S.gRing], ['gSeite', S.gAn]]) $('z-' + k).hidden = !da;
+  for (const b of document.querySelectorAll('.sprung button')) b.setAttribute('aria-pressed', S[b.dataset.k] === +b.dataset.sprung);
   garnZeigen(); kopfzeilen();
 }
-for (const k of ['nJe', 'nStr', 'gJe', 'gStr']) {             // gängige Sprünge zum Antippen, das Zahlenfeld nimmt jeden anderen Wert
+for (const k of ['gJe', 'gStr']) {             // gängige Sprünge zum Antippen, das Zahlenfeld nimmt jeden anderen Wert
   const d = document.createElement('div'); d.className = 'sprung'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', REGLER.find(r => r[1] === k)[2]);
-  for (const w of [0, 1, 2, 5, 10, 20, 50]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.dataset.w = w; b.textContent = w || 'Aus'; b.title = w ? `Jede ${w}. Rille`.replace('1. ', '') : 'Aus'; b.onclick = () => { S[k] = w; zeigeWerte(); neu(); merken(); }; d.append(b); }
+  for (const w of [0, 1, 2, 5, 10, 20, 50]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.dataset.sprung = w; b.textContent = w || 'Aus'; b.title = w ? `Jede ${w}. Rille`.replace('1. ', '') : 'Aus'; b.onclick = () => { S[k] = w; zeigeWerte(); neu(); merken(); }; d.append(b); }
   $('z-' + k).append(d); $('z-' + k).classList.add('ohneregler');
 }
 for (const a of G.ARTEN) { const b = document.createElement('button'); b.dataset.typ = a.id; b.textContent = a.name; b.onclick = () => { if (S.typ === a.id) return; artWechseln(S, a.id); wahl = -1; box.fest = false; zeigeWerte(); neu(); merken(); einpassen = true; }; $('typ').append(b); }
-for (const k in WAHL) $(k).onchange = e => { S[k] = e.target.value; zeigeWerte(); neu(); merken(); };
+for (const k in WAHL) if ($(k)) $(k).onchange = e => { S[k] = e.target.value; zeigeWerte(); neu(); merken(); };
 $('lGleich').onchange = e => { S.lGleich = e.target.checked; if (!S.lGleich) S.lSteg = Math.min(15, S.lStegU); zeigeWerte(); neu(); merken(); };
-$('schrauben').onchange = e => { S[G.haengt(S) ? 'schraubH' : 'schraubT'] = e.target.checked; neu(); merken(); };
+$('verb').append(...VERB.map(([v, n]) => new Option(n, v)));
+$('verb').onchange = e => { S[G.haengt(S) ? 'vH' : 'vT'] = e.target.value; zeigeWerte(); neu(); merken(); };
+$('mittig').onchange = e => { S.mittig = e.target.checked; zeigeWerte(); neu(); merken(); };
 $('lVersetzt').onchange = e => { S.lVersetzt = e.target.checked; neu(); merken(); };
 $('muster').onchange = e => { S.muster = e.target.value; zeigeWerte(); neu(); merken(); };
 $('birne').onchange = e => { if (e.target.value !== 'eigen') [S.birneD, S.birneL] = e.target.value.split('x').map(Number); zeigeWerte(); neu(); merken(); };
@@ -110,7 +117,7 @@ function garnZeigen() {
   const g = garnWahl(S), uni = g.farben.length < 2; for (const b of $('wGarne').children) b.setAttribute('aria-pressed', b.dataset.garn === g.id);
   $('wName').textContent = garnName(S); $('wPreis').textContent = `100 % Wolle, 150 g = ca. ${LAUF} m, ab ${de(g.preis, 2)} €`; $('wLink').href = g.url; $('z-wRapport').hidden = $('z-wStart').hidden = $('wInfo').hidden = uni; $('wInfo').textContent = 'Der Hersteller nennt die Länge eines Durchlaufs nicht. 60 m ist ein Schätzwert, am Knäuel nachmessen.';
 }
-for (const k of ['nAlle', 'nRip', 'gAn', 'gRing']) $(k).onchange = e => { S[k] = e.target.checked; zeigeWerte(); neu(); merken(); };
+for (const k of ['gAn', 'gRing']) $(k).onchange = e => { S[k] = e.target.checked; zeigeWerte(); neu(); merken(); };
 $('w-nr').onchange = e => { S.nArt = e.target.value; zeigeWerte(); neu(); merken(); };
 for (const i of ['fenster', 'strebe']) $(i).onchange = e => { S[i] = e.target.checked; zeigeWerte(); neu(); merken(); };
 
@@ -167,7 +174,7 @@ function zeichne() {
   if (erg) {
     g += `<path data-flaeche d="${erg.polys.map(pfad).join('')}" fill="var(--holz)" fill-rule="evenodd" stroke="var(--nuss)" stroke-width="1.2" ${st} opacity="${strich ? .25 : 1}" style="cursor:move"/>`;
     if (erg.nummern) g += `<path d="${erg.nummern.oben.map(l => 'M' + l.map(q => q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2)).join('L')).join('')}" fill="none" stroke="var(--nuss)" stroke-width="${G.strichbreite(S)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
-    if (!strich) erg.K.F?.forEach((p, i) => { if (erg.K.schlupf[i]) g += `<circle cx="${p[0]}" cy="${-p[1]}" r="${4 * px}" fill="none" stroke="var(--rot)" stroke-width="2" ${st}/>`; });
+    if (!strich) erg.K.F?.forEach((p, i) => { if (erg.K.schlupf[i] && !haelt(S)) g += `<circle cx="${p[0]}" cy="${-p[1]}" r="${4 * px}" fill="none" stroke="var(--rot)" stroke-width="2" ${st}/>`; });
   }
   if (erg?.stab && erg.stab.faktor < 2 && erg.stab.art === 'biegung' && !strich) g += `<circle cx="${erg.stab.ort[0]}" cy="${-erg.stab.ort[1]}" r="${11 * px}" fill="var(--rot)" opacity=".55"><title>Schwächste Stelle</title></circle>`;
   if (strich) {
@@ -264,7 +271,7 @@ async function staerken() {                            // erst dicker, dann brei
   const b = $('stark'); b.disabled = true; b.textContent = 'Rechnet …'; const s = structuredClone(S), vor = JSON.stringify(S); let gut = false;
   for (let i = 0; i < 16; i++) {
     const r = await festigkeit(s, G.rippe(s)); if (!r) break; if (r.faktor >= 2 && r.weg <= 3) { gut = true; break; }
-    if (s.dicke < 15) s.dicke = Math.min(15, Math.max(s.dicke + .5, Math.ceil(s.dicke * (r.art === 'knick' ? Math.cbrt(2 / r.faktor) : 2 / r.faktor) * 2) / 2)); else if (s.band < 60) s.band = Math.min(60, s.band + 2.5); else break;
+    if (s.dicke < 10) s.dicke = Math.min(10, Math.max(s.dicke + .5, Math.ceil(s.dicke * (r.art === 'knick' ? Math.cbrt(2 / r.faktor) : 2 / r.faktor) * 2) / 2)); else if (s.band < 60) s.band = Math.min(60, s.band + 2.5); else break; einmitten(s);
   }
   b.disabled = false; b.textContent = 'Automatisch verstärken';
   if (JSON.stringify(S) !== vor) return; S.dicke = s.dicke; S.band = s.band; zeigeWerte(); neu(); merken();
@@ -273,14 +280,14 @@ async function staerken() {                            // erst dicker, dann brei
 
 // ---------- Berechnen ----------
 let plan = 0, umfeld = '', teile = {};
-function neu() { $('stark-info').textContent = ''; if (!plan) plan = requestAnimationFrame(() => { plan = 0; rechne(); }); }
+function neu() { einmitten(S); $('stark-info').textContent = ''; if (!plan) plan = requestAnimationFrame(() => { plan = 0; rechne(); }); }
 function rechne() {
   if (!bereit) { zeichne(); return; }
-  try { erg = G.rippe(S); } catch (e) { console.error(e); $('hinweis').textContent = 'Aus dieser Kontur entsteht kein Körper. Mit „Rückgängig“ zurück.'; return; }
+  einmitten(S); try { erg = G.rippe(S); } catch (e) { console.error(e); $('hinweis').textContent = 'Aus dieser Kontur entsteht kein Körper. Mit „Rückgängig“ zurück.'; return; }
   zeichne(); pruefe(); raumNeu?.();
   clearTimeout(rechne.t); rechne.t = setTimeout(umfeldBauen, 160); clearTimeout(rechne.s); rechne.s = setTimeout(stabilRechnen, 320);
 }
-const sch = () => [S.typ, S.anzahl, S.dicke, S.spiel, S.staebe, S.fassung, S.kabel, S.deckH, S.hoehe, S.oL, S.uL, S.gRing, S.gRH, S.gT, ...G.ARTEN.flatMap(a => (a.eigene || []).map(e => S[e[1]])), S.oD, S.oI, S.oH, S.uD, S.uI, S.uH, S.oForm, S.uForm, S.schraubH, S.schraubT, ...Object.keys(S).filter(k => /^l[A-Z]/.test(k)).map(k => S[k])].join();
+const sch = () => [S.typ, S.anzahl, S.dicke, S.spiel, S.staebe, S.fassung, S.kabel, S.deckH, S.hoehe, S.oL, S.uL, S.gRing, S.gRH, S.gT, ...G.ARTEN.flatMap(a => (a.eigene || []).map(e => S[e[1]])), S.oD, S.oI, S.oH, S.uD, S.uI, S.uH, S.oForm, S.uForm, S.vH, S.vT, ...Object.keys(S).filter(k => /^l[A-Z]/.test(k)).map(k => S[k])].join();
 function umfeldBauen() { const k = sch(); if (k === umfeld) return; teile = { ring: G.ring(S), liste: G.art(S).teile(S).map(x => { const mesh = x.netz(), [a, b] = grenzen(mesh); return { ...x, mesh, hoch: b[2] - a[2], breit: Math.max(b[0] - a[0], b[1] - a[1]) }; }), typ: S.typ, loch: G.lochbild(S), deckNr: G.deckNummern(S) }; zeigeLochbild(); umfeld = k; pruefe(); raumUmfeld?.(); }
 function zeigeLochbild() {
   const l = teile.loch, r = l.ra + 4, sv = $('draufsicht'); sv.setAttribute('viewBox', `${-r} ${-r} ${2 * r} ${2 * r}`);
@@ -294,7 +301,7 @@ function pruefe() {
   for (const q of liste) { const m = gramm(q.mesh, q.mat, X.waende, fuellung(q)); g[q.mat] += m; massen.push([m, q.sz]); } for (const q of A.zukauf?.(S) || []) massen.push([q.g, q.sz]);
   const gewicht = massen.reduce((a, q) => a + q[0], 0), sz = massen.reduce((a, q) => a + q[0] * q[1], 0) / gewicht - z0, kipp = A.fuss ? Math.atan(A.fuss(S) / sz) * 180 / Math.PI : 90, eur = (m, mat) => `ca. ${de(m)} g, ${de(m * X['preis' + mat] / 1000, 2)} €`;
   $('werte').innerHTML = [['Lampe Ø × Höhe', `${de(2 * x)} × ${de(z1 - z0)} mm`], ['PLA', eur(g.PLA, 'PLA')], ['PETG', eur(g.PETG, 'PETG')], ...(A.werte?.(S, de) || []), ['Kordel', `ca. ${de(K.laenge)} m, ${de(gF)} g`], ['Wolle', `${Math.ceil(K.laenge / LAUF)} Knäuel, ${de(Math.ceil(K.laenge / LAUF) * garnWahl(S).preis, 2)} €`], ['Rillen, Abstand', `${K.n}, ${de(K.teilung, 1)} mm`]].map(q => `<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join('');
-  const gesamtG = g.PLA + g.PETG, kosten = (g.PLA * X.preisPLA + g.PETG * X.preisPETG) / 1000, infoBox = () => { const s = erg.stab; $('r-info').innerHTML = [['Faden', `${de(Math.ceil(K.laenge))} m`], ['Wolle', `${Math.ceil(K.laenge / LAUF)} Knäuel, ${de(Math.ceil(K.laenge / LAUF) * garnWahl(S).preis, 2)} €`], ['Größe', `Ø ${de(2 * x)} × ${de(z1 - z0)} mm`], ['Rippen', `${n} × ${K.n} Rillen`], ['Druck', `${de(gesamtG)} g, ${de(kosten, 2)} €`], ['Stabilität', s === undefined ? '…' : s ? `<span${s.faktor < 2 ? ' class="rot"' : ''}>Faktor ${de(Math.floor(s.faktor * 10) / 10, 1)}</span>` : '–']].map(q => `<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join(''); }; infoBox();
+  const gesamtG = g.PLA + g.PETG, kosten = (g.PLA * X.preisPLA + g.PETG * X.preisPETG) / 1000, infoBox = () => { const s = erg.stab; $('r-info').innerHTML = [['Faden', `${de(Math.ceil(K.laenge))} m`], ['Wolle', `${Math.ceil(K.laenge / LAUF)} Knäuel, ${de(Math.ceil(K.laenge / LAUF) * garnWahl(S).preis, 2)} €`], ['Größe', `Ø ${de(2 * x)} × ${de(z1 - z0)} mm`], ['Rippen', n], ['Rillen', `${K.n} je Rippe, ${de(n * K.n)} gesamt`], ['Druck', `${de(gesamtG)} g, ${de(kosten, 2)} €`], ['Stabilität', s === undefined ? '…' : s ? `<span${s.faktor < 2 ? ' class="rot"' : ''}>Faktor ${de(Math.floor(s.faktor * 10) / 10, 1)}</span>` : '–']].map(q => `<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join(''); }; infoBox();
   const L = [], ok = (g, a, b) => L.push([g, g ? a : b]);
   const schlupf = K.schlupf.filter(Boolean).length;
   if (erg.W.includes('lose')) ok(false, '', 'Ein Teil der Form hängt nicht am Spant und wurde entfernt.');
@@ -307,7 +314,8 @@ function pruefe() {
     { const q = [teile.ring, ...(teile.liste || []).map(x => x.mesh)].reduce((a, m) => a + (m?.nummern?.weg || 0), 0) + (teile.deckNr?.weg || 0); if (S.gRing && q) ok(false, '', `${q} Rippennummern haben auf Platte, Ring oder Sockel keinen Platz und fehlen. Schrift kleiner machen.`); }
     if (erg.nummern?.eng) ok(false, '', `${erg.nummern.eng} gravierte Striche haben keinen Platz und fehlen. Striche kürzen oder den Rahmen verbreitern.`);
     if (erg.nummern?.weg) ok(false, '', `${erg.nummern.weg} gravierte Nummern haben keinen Platz und fehlen. Schrift kleiner machen, weniger Rillen nummerieren oder den Rahmen verbreitern.`);
-    ok(!schlupf, 'Faden zieht sich überall in die Rillen.', `${schlupf} Rillen, aus denen der Faden rutschen kann (rot markiert).`);
+    { const q = G.rillenProfil(S); if (q.eng < .5) ok(false, '', `Engste Stelle der Rille nur ${de(q.eng, 2)} mm: läuft beim Drucken leicht zu. Zwickmaß verringern.`); if (S.rForm === 'engpass' && q.kt - q.hals / 2 < S.kordel * .9) ok(false, '', 'Hinter der Verengung ist zu wenig Platz für die Kordel. Rille tiefer oder Verengung kürzer machen.'); }
+    if (schlupf && haelt(S)) L.push([1, `${schlupf} Rillen, aus denen der Faden nach außen zieht. Die Verengung hält ihn.`]); else ok(!schlupf, 'Faden zieht sich überall in die Rillen.', `${schlupf} Rillen, aus denen der Faden rutschen kann (rot markiert).`);
     ok(!K.stoss, 'Faden läuft frei an den Haltern vorbei.', `${K.stoss} Fäden je Feld stoßen oben oder unten an den Halter.`);
     const B = { ...A.birne, d: S.birneD }, ab = K.minR - B.d / 2; ok(ab >= B.luft, `Abstand Faden zu Birne (Ø ${B.d}): ca. ${de(ab)} mm.`, `Faden nur ca. ${de(Math.max(0, ab))} mm neben der Birne (Ø ${B.d}). Mindestens ${B.luft} mm einhalten, mehr Rippen nehmen.`);
   }
@@ -319,8 +327,9 @@ function pruefe() {
   if (of.ri * 2 < S.birneD + 6) ok(false, '', `Ringöffnung unter ${S.birneD + 6} mm: Eine Birne mit Ø ${S.birneD} lässt sich nicht mehr wechseln.`);
   if (H.o.v - H.u.b < 30) ok(false, '', 'Ring oben und unten liegen zu nah beieinander.');
   if (A.fuss) ok(kipp >= 15, `Kippt überschlägig erst ab ${de(kipp)}° Neigung.`, `Kopflastig: kippt überschlägig schon ab ${de(kipp)}° Neigung.`);
-  const sr = G.geschraubt(S);
-  if (sr) { L.push([1, `Schrauben: ${S.anzahl} × M3 × ${G.schraube(H.o, 6.8)} oben, ${S.anzahl} × M3 × ${G.schraube(H.u, 8.8)} unten.`]); if (S.dicke < 6) ok(false, '', 'Für M3-Schrauben die Rippe mindestens 6 mm dick machen.'); }
+  const vb = G.verbindung(S); if (vb === 'stift') { L.push([1, `Stifte: ${stiftText()}.`]); if (S.dicke < 4) ok(false, '', `Für Stifte die Rippe mindestens 4 mm dick machen.${S.dicke < 2.9 ? ' So dünn bekommt sie keine Löcher.' : ''}`); }
+  const sr = vb === 'm3';
+  if (sr) { L.push([1, `Schrauben: ${S.anzahl} × M3 × ${G.schraube(H.o)} oben, ${S.anzahl} × M3 × ${G.schraube(H.u)} unten.`]); if (S.dicke < 6) ok(false, '', `Für M3-Schrauben die Rippe mindestens 6 mm dick machen.${S.dicke < 4.2 ? ' So dünn bekommt sie keine Löcher.' : ''}`); }
   const lo = teile.typ === S.typ && teile.loch;
   if (lo) {
     const was = A.namen.deck;
@@ -369,15 +378,17 @@ function exBauen() {                                          // [[Dateiname, In
   if (X.dxf) aus.push([`Rippe${V}.dxf`, G.dxf(erg.polys, erg.nummern?.oben)]); if (X.json) aus.push([`${exName()}_Projekt${V}.json`, J()]); if (X.csv) aus.push([`Stueckliste${V}.csv`, '\ufeff' + stueckliste(alle)]); if (X.txt) aus.push([`Hinweise${V}.txt`, '\ufeff' + hinweise(alle)]);
   return { aus, hinweis };
 }
-const schraubenListe = () => G.geschraubt(S) ? [[`Schraube M3 x ${G.schraube(G.halter(S).o, 6.8)} (oben)`, S.anzahl], [`Schraube M3 x ${G.schraube(G.halter(S).u, 8.8)} (unten)`, S.anzahl]] : [];
+const haelt = s => s.rForm !== 'einfach' && s.zwick >= 10;
+const stiftText = () => { const { o, u } = G.halter(S); return `${S.anzahl} × ${G.stift(S, o)} mm oben, ${S.anzahl} × ${G.stift(S, u)} mm unten, aus Filament 1,75 mm`; };
+const schraubenListe = () => G.verbindung(S) === 'stift' ? [[`Filament 1,75 mm, Länge ${G.stift(S, G.halter(S).o)} mm (oben)`, S.anzahl], [`Filament 1,75 mm, Länge ${G.stift(S, G.halter(S).u)} mm (unten)`, S.anzahl]] : G.verbindung(S) === 'm3' ? [[`Schraube M3 x ${G.schraube(G.halter(S).o)} (oben)`, S.anzahl], [`Schraube M3 x ${G.schraube(G.halter(S).u)} (unten)`, S.anzahl]] : [];
 function stueckliste(l) {
   const A = G.art(S), X = S.ex, z = x => String(x).replace('.', ','), r = [['Teil', 'Anzahl', 'Material', 'Füllung %', 'Gewicht gesamt g', 'Kosten ca. €']]; let sg = 0, se = 0;
   for (const q of l) { const g = q.g * q.zahl, e = g * X['preis' + q.mat] / 1000; sg += g; se += e; r.push([q.name, q.zahl, q.mat, q.fuell, z(g.toFixed(0)), z(e.toFixed(2))]); } r.push(['Summe Druck', '', '', '', z(sg.toFixed(0)), z(se.toFixed(2))], []);
   r.push(['Zukauf', 'Menge'], [`${garnName(S)}, 100 % Wolle, ${garnWahl(S).url}`, `${Math.ceil(erg.K.laenge)} m (${Math.ceil(erg.K.laenge / LAUF)} Knäuel à ${LAUF} m)`], [`LED ${A.birne.name}, max. ${A.birne.watt} W, Ø ${S.birneD} x ${S.birneL} mm`, 1], [`Fassung ${A.birne.name}, Kunststoff, Gewinde für ${z(S.fassung)} mm Loch`, 1], ...schraubenListe(), ...(A.werte?.(S, de) || [])); return r.map(x => x.map(y => /[;"]/.test(y) ? `"${String(y).replace(/"/g, '""')}"` : y).join(';')).join('\r\n') + '\r\n';
 }
 function hinweise(l) {
-  const A = G.art(S), X = S.ex, sr = G.geschraubt(S), schr = ['PLA', 'PETG'].filter(m => X['schrumpf' + m]).map(m => `${m} ${de(X['schrumpf' + m], 2)} %`).join(', ');
-  return `${A.name}${S.pname ? ` „${S.pname}“` : ''}, Stand V${S.stand}\r\n\r\n${l.map(q => `${q.name}: ${q.zahl} x, ${q.mat}, ${X.waende} Wände, ${q.fuell} % Füllung, ${q.lage}, ca. ${de(q.g * q.zahl)} g\r\n`).join('')}Schichthöhe ${de(X.schicht, 2)} mm. Keine Stützen vorgesehen.\r\n${S.gRing ? 'Platte, Ring und Sockel tragen Rippennummern. Alle Teile so zusammenstecken, dass gleiche Nummern übereinander stehen. Rippe 1 ist der Start der Wicklung.\r\n' : ''}${S.gAn && erg.nummern?.zahl ? `Rillennummern sind in die Rippe graviert (${S.gSeite === 'beide' ? 'beide Seiten' : 'Oberseite'}, ${de(S.gT, 1)} mm tief). Mit Wandstift auslegen macht sie besser lesbar.\r\n` : ''}${schr ? `Schrumpfausgleich ist in den Druckdaten schon enthalten: ${schr}. Im Slicer nicht noch einmal einstellen.\r\n` : ''}${X.probe ? 'Passprobe zuerst drucken: 1 bis 5 Kerben am Rand stehen für 0,2 bis 0,6 mm Spiel. Den Wert, der sich gut stecken lässt, im Generator unter „Spiel in Schlitzen“ eintragen.\r\n' : ''}${sr ? `Schrauben je Rippe: oben M3 x ${G.schraube(G.halter(S).o, 6.8)}, unten M3 x ${G.schraube(G.halter(S).u, 8.8)}, zusammen ${2 * S.anzahl} Stück. Von Hand eindrehen, nicht überziehen. Erst schrauben, dann wickeln.\r\n` : ''}\r\nWolle: ${garnName(S)}, 100 % Wolle, ca. ${de(erg.K.laenge)} m, ${erg.K.n} Rillen je Rippe\r\nMuster: ${$('muster').selectedOptions[0].text}\r\n${G.wickelfolge(S, erg.K).kordeln > 1 ? 'Wickeln mit zwei Kordeln: A startet an Rippe 1 oben, B an Rippe 1 unten, rundenweise abwechselnd zur Mitte.' : 'Wickeln mit einer Kordel, Start an Rippe 1 in der obersten Rille.'} Schritt für Schritt in der Wickelhilfe des Generators.\r\nNur straff wickeln, höchstens ${S.zug} g Zug je Faden.\r\n\r\nNur LED, max. ${A.birne.watt} W, Birne Ø ${S.birneD} x ${S.birneL} mm. ${A.hinweise(S)}\r\nVor dem Betrieb von einer Elektrofachkraft ansehen lassen.\r\n\r\nPrüfung im Generator:\r\n${[...$('pruefung').children].map(l => '- ' + l.textContent).join('\r\n')}\r\n`;
+  const A = G.art(S), X = S.ex, sr = G.verbindung(S) === 'm3', schr = ['PLA', 'PETG'].filter(m => X['schrumpf' + m]).map(m => `${m} ${de(X['schrumpf' + m], 2)} %`).join(', ');
+  return `${A.name}${S.pname ? ` „${S.pname}“` : ''}, Stand V${S.stand}\r\n\r\n${l.map(q => `${q.name}: ${q.zahl} x, ${q.mat}, ${X.waende} Wände, ${q.fuell} % Füllung, ${q.lage}, ca. ${de(q.g * q.zahl)} g\r\n`).join('')}Schichthöhe ${de(X.schicht, 2)} mm. Keine Stützen vorgesehen.\r\n${S.gRing ? 'Platte, Ring und Sockel tragen Rippennummern. Alle Teile so zusammenstecken, dass gleiche Nummern übereinander stehen. Rippe 1 ist der Start der Wicklung.\r\n' : ''}${S.gAn && erg.nummern?.zahl ? `Rillennummern sind in die Rippe graviert (${S.gSeite === 'beide' ? 'beide Seiten' : 'Oberseite'}, ${de(S.gT, 1)} mm tief). Mit Wandstift auslegen macht sie besser lesbar.\r\n` : ''}${schr ? `Schrumpfausgleich ist in den Druckdaten schon enthalten: ${schr}. Im Slicer nicht noch einmal einstellen.\r\n` : ''}${X.probe ? 'Passprobe zuerst drucken: 1 bis 5 Kerben am Rand stehen für 0,2 bis 0,6 mm Spiel. Den Wert, der sich gut stecken lässt, im Generator unter „Spiel in Schlitzen“ eintragen.\r\n' : ''}${sr ? `Schrauben je Rippe: oben M3 x ${G.schraube(G.halter(S).o)}, unten M3 x ${G.schraube(G.halter(S).u)}, zusammen ${2 * S.anzahl} Stück. Von Hand eindrehen, nicht überziehen. Erst schrauben, dann wickeln.\r\n` : ''}${G.verbindung(S) === 'stift' ? `Stifte: ${stiftText()}. Löcher bei Bedarf mit 2 mm nachbohren, Stift einschieben und mit einem Tropfen Kleber sichern. Erst sichern, dann wickeln.\r\n` : ''}${G.verbindung(S) === 'klemm' ? 'Klemmnoppen: Rippe gerade auf die Platte drücken. Geht es zu schwer, die Noppen im Schlitz mit der Feile abnehmen.\r\n' : ''}\r\nWolle: ${garnName(S)}, 100 % Wolle, ca. ${de(erg.K.laenge)} m, ${erg.K.n} Rillen je Rippe\r\nMuster: ${$('muster').selectedOptions[0].text}\r\n${G.wickelfolge(S, erg.K).kordeln > 1 ? 'Wickeln mit zwei Kordeln: A startet an Rippe 1 oben, B an Rippe 1 unten, rundenweise abwechselnd zur Mitte.' : 'Wickeln mit einer Kordel, Start an Rippe 1 in der obersten Rille.'} Schritt für Schritt in der Wickelhilfe des Generators.\r\nNur straff wickeln, höchstens ${S.zug} g Zug je Faden.\r\n\r\nNur LED, max. ${A.birne.watt} W, Birne Ø ${S.birneD} x ${S.birneL} mm. ${A.hinweise(S)}\r\nVor dem Betrieb von einer Elektrofachkraft ansehen lassen.\r\n\r\nPrüfung im Generator:\r\n${[...$('pruefung').children].map(l => '- ' + l.textContent).join('\r\n')}\r\n`;
 }
 // Maske
 const XK = { format: 'x-format', anordnung: 'x-anordnung' };
@@ -482,7 +493,7 @@ $('p-form').onsubmit = async e => { e.preventDefault(); if (!$('p-feld').value.t
 $('p-neu').onclick = () => sichern($('p-feld').value || S.pname || '', true);
 const neuesProjekt = assistent($('neu'), { projekte: () => projekteAuf(), fertig: async (s, name, zeichnen) => {
   if (offenerStand() && inhalt(saeubern(S)) !== inhalt(saeubern(null))) await sichern(`${S.pname || G.art(S).name} (nicht gespeicherter Stand)`.slice(0, 60), true);      // bisherige Arbeit nicht verlieren
-  const n = saeubern(s); delete n.merk; hist = []; hi = -1; W.sig = ''; try { localStorage.removeItem('rippen-wickeln'); } catch {} uebernimm(n); if (zeichnen) werkzeug('frei'); else if (bereit) try { await aktuell(); if (erg?.stab && (erg.stab.faktor < 2 || erg.stab.weg > 3)) { await staerken(); await aktuell(); } } catch (e) { console.error(e); }
+  const n = saeubern(s); delete n.merk; hist = []; hi = -1; W.sig = ''; try { localStorage.removeItem('rippen-wickeln'); } catch {} uebernimm(n); if (zeichnen) werkzeug('frei'); else if (bereit) try { await aktuell(); } catch (e) { console.error(e); }
   await sichern(name); } });
 $('p-leer').onclick = () => { $('pd').close(); neuesProjekt.auf(S); }; $('p-neuproj').onclick = () => neuesProjekt.auf(S);
 $('p-datei').onclick = () => ablegen(`${exName()}_Projekt_V${S.stand}.json`, J(), $('p-meld'));
@@ -511,6 +522,7 @@ function wickelNeu() {
 }
 function wickelZeigen() {
   const f = W.folge; if (!f) return; const N = f.schritte.length, n = S.anzahl, K = erg.K.n, nr = i => G.rillenNr(S, K, i), j = Math.ceil(W.pos - 1e-9), x = f.schritte[j - 1], kn = f.kordeln > 1, name = i => kn ? `Kordel ${'AB'[i]}` : 'Kordel';
+  { const w = W.wahl, p = $('w-punkt'); p.hidden = w == null; if (w != null) { const q = (w + 1) / Math.max(1, N); p.style.left = `calc(${q * 100}% + ${(8 - 16 * q).toFixed(2)}px)`; p.title = `Angeklickter Faden: Schritt ${w + 1}, ${Math.floor(q * 100)} %`; } }      // Lage des angeklickten Fadens auf dem Schieber
   $('w-pos').value = j; $('w-proz').textContent = `${j >= N ? 100 : Math.floor(j / Math.max(1, N) * 100)} %`; $('w-z').disabled = $('w-rz').disabled = j < 1; $('w-v').disabled = $('w-rv').disabled = j >= N;
   if (!x) $('w-text').textContent = kn ? `Start: Kordel A an Rippe 1 in Rille ${nr(0)} festmachen, Kordel B an Rippe 1 in Rille ${nr(K - 1)}.` : `Start: Kordel an Rippe 1 in Rille ${nr(0)} festmachen.`;
   else {
@@ -679,10 +691,10 @@ async function raum() {
     x.fillStyle = { von: '#2a1a10', nach: '#fff', wahl: '#fff', spur: '#0c2f57' }[art] || '#f8eada'; x.fillText(text, w / 2, h / 2 + 6); const b = new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false }); b.userData.w = w / h; b.map.colorSpace = T.SRGBColorSpace; b.toneMapped = false; bilder.set(key, b); return b;
   };
   const nummern = x => {
-    const art = S.nArt, K = erg.K, mm = 2 * k.position.distanceTo(c.target) * Math.tan(k.fov * Math.PI / 360) / Math.max(1, el.clientHeight), stufe = Math.round(Math.log(mm) * 8), px = Math.exp(stufe / 8), gross = S.nPxA * px, sig = [art, x?.rippe, x?.von, x?.nach, x?.ziel, K.n, K.teilung, stufe, S.nJe, S.nStr, S.nPx, S.nPxA, S.nVon, S.nAlle, S.anzahl, W.wahl, W.spur.length].join(); if (sig === zettelSig && zettel.userData.K === K) return; zettelSig = sig; zettel.userData.K = K; for (const m of zettel.children) if (m.isInstancedMesh) m.dispose(); zettel.clear(); if (!x || (art === 'aus' && W.wahl == null)) return;
+    const art = S.nArt, K = erg.K, mm = 2 * k.position.distanceTo(c.target) * Math.tan(k.fov * Math.PI / 360) / Math.max(1, el.clientHeight), stufe = Math.round(Math.log(mm) * 8), px = Math.exp(stufe / 8), gross = 25 * px, sig = [art, x?.rippe, x?.von, x?.nach, x?.ziel, K.n, K.teilung, stufe, S.gJe, S.gStr, 16, 25, S.nVon, S.anzahl, W.wahl, W.spur.length].join(); if (sig === zettelSig && zettel.userData.K === K) return; zettelSig = sig; zettel.userData.K = K; for (const m of zettel.children) if (m.isInstancedMesh) m.dispose(); zettel.clear(); if (!x || (art === 'aus' && W.wahl == null)) return;
     const setze = (rippe, i, stil, h, ab, text) => { const w = rippe * 2 * Math.PI / S.anzahl, m = textBild(text ?? String(G.rillenNr(S, K.n, i)), stil), q = new T.Sprite(m), r = K.p[i][0] + K.nrm[i][0] * ab; q.scale.set(h * m.userData.w, h, 1); q.position.set(Math.cos(w) * r, Math.sin(w) * r, K.p[i][1] + K.nrm[i][1] * ab); q.renderOrder = stil === 'skala' ? 10 : 12; zettel.add(q); };
     if (W.wahl != null) {                                     // geprüfter Faden: an jeder durchlaufenen Rippe „Rippe/Rille“
-      const f = W.folge.schritte, h = Math.max(15, S.nPxA * .8) * px, z = f[W.wahl], rillen = Array.from({ length: S.anzahl }, () => new Set());
+      const f = W.folge.schritte, h = Math.max(15, 25 * .8) * px, z = f[W.wahl], rillen = Array.from({ length: S.anzahl }, () => new Set());
       for (const i of W.spur) { rillen[f[i].rippe].add(f[i].von); rillen[f[i].ziel].add(f[i].nach); }
       rillen.forEach((m, rippe) => {                          // dicht liegende Rillen in einem Schild zusammenfassen
         const selbst = [[z.rippe, z.von], [z.ziel, z.nach]].filter(q => q[0] === rippe).map(q => q[1]), l = [...m].filter(i => !selbst.includes(i)).sort((a, b) => a - b), gr = []; for (const i of l) { const g = gr.at(-1); if (g && (i - g.at(-1)) * K.teilung < h * 1.15) g.push(i); else gr.push([i]); }
@@ -690,10 +702,10 @@ async function raum() {
       });
       setze(z.rippe, z.von, 'wahl', h, h * .95, `${z.rippe + 1}/${G.rillenNr(S, K.n, z.von)}`); setze(z.ziel, z.nach, 'wahl', h, h * .95, `${z.ziel + 1}/${G.rillenNr(S, K.n, z.nach)}`); return;
     }
-    if (art === 'skala' && (S.nJe || S.nStr)) {
-      const je = S.nJe || 1, h = S.nPx * px, spalten = Math.min(2, Math.max(1, Math.ceil(h * .8 / (K.teilung * je)))), takt = Math.max(1, Math.ceil(h * .8 / (K.teilung * je * spalten))), sj = S.nStr && S.nStr * Math.ceil(4 * px / (K.teilung * S.nStr)), striche = [];      // eng stehende Nummern auf Spalten verteilen
-      for (const [rippe, akt] of S.nAlle ? Array.from({ length: S.anzahl }, (_, r) => [r, r === x.rippe ? x.von : r === x.ziel ? x.nach : -99]) : [[x.rippe, x.von], [x.ziel, x.nach]]) for (let i = 0; i < K.n; i++) {
-        const nr = G.rillenNr(S, K.n, i), m = G.marke(nr, S.nJe && je * takt, sj), nah = Math.abs(i - akt) * K.teilung <= gross * .75; if (m === 'zahl' && !nah) setze(rippe, i, 'skala', h, h * .8 + (Math.floor(nr / (je * takt)) % spalten) * h * 1.35); else if (m && i !== akt) striche.push([rippe * 2 * Math.PI / S.anzahl, i]);
+    if (art === 'skala' && (S.gJe || S.gStr)) {
+      const je = S.gJe || 1, h = 16 * px, spalten = Math.min(2, Math.max(1, Math.ceil(h * .8 / (K.teilung * je)))), takt = Math.max(1, Math.ceil(h * .8 / (K.teilung * je * spalten))), sj = S.gStr && S.gStr * Math.ceil(4 * px / (K.teilung * S.gStr)), striche = [];      // eng stehende Nummern auf Spalten verteilen
+      for (const [rippe, akt] of [[x.rippe, x.von], [x.ziel, x.nach]]) for (let i = 0; i < K.n; i++) {
+        const nr = G.rillenNr(S, K.n, i), m = G.marke(nr, S.gJe && je * takt, sj), nah = Math.abs(i - akt) * K.teilung <= gross * .75; if (m === 'zahl' && !nah) setze(rippe, i, 'skala', h, h * .8 + (Math.floor(nr / (je * takt)) % spalten) * h * 1.35); else if (m && i !== akt) striche.push([rippe * 2 * Math.PI / S.anzahl, i]);
       }
       if (striche.length) for (const [mat, dick, rand] of [[strichDunkel, 2.1, 1.1], [strichHell, 1, 0]]) { const m = new T.InstancedMesh(zyl, mat, striche.length); striche.forEach(([w, i], q) => { const ort = ab => { const r = K.p[i][0] + K.nrm[i][0] * ab; return new T.Vector3(Math.cos(w) * r, Math.sin(w) * r, K.p[i][1] + K.nrm[i][1] * ab); }, a = ort((3 - rand) * px), b = ort(3 * px + h * .55 + rand * px); legD.copy(b).sub(a); const l = legD.length(); legO.position.copy(a).addScaledVector(legD, .5); legO.quaternion.setFromUnitVectors(legZ, legD.divideScalar(l)); legO.scale.set(dick * px, dick * px, l); legO.updateMatrix(); m.setMatrixAt(q, legO.matrix); }); m.userData.schild = true; m.frustumCulled = false; m.renderOrder = rand ? 8 : 9; zettel.add(m); }
     }
@@ -701,7 +713,7 @@ async function raum() {
   };
   c.addEventListener('change', () => { if (W.an && W.folge) { const f = W.folge.schritte; nummern(f[Math.ceil(W.pos - 1e-9) - 1] || f[0]); } });
   // Rippennummern: sonst alle, beim Prüfen nur die durchlaufenen Rippen
-  function schilderZeigen() { const auf = W.wahl == null ? null : new Set(W.spur.flatMap(i => [W.folge.schritte[i].rippe, W.folge.schritte[i].ziel])); schild.forEach((x, i) => { x.visible = W.an && !an('einzeln') && (auf ? auf.has(i) : S.nRip); }); }
+  function schilderZeigen() { const auf = W.wahl == null ? null : new Set(W.spur.flatMap(i => [W.folge.schritte[i].rippe, W.folge.schritte[i].ziel])); schild.forEach((x, i) => { x.visible = W.an && !an('einzeln') && (auf ? auf.has(i) : true); }); }
   // Faden anklicken: nächster Faden am Zeiger, vorn liegende zuerst; erneutes Klicken an derselben Stelle nimmt den nächsten dahinter
   let druck = null, zuletzt = null; const zeiger = new Set();
   r.domElement.addEventListener('pointerdown', e => { zeiger.add(e.pointerId); druck = zeiger.size > 1 || e.button ? null : [e.clientX, e.clientY, performance.now()]; });

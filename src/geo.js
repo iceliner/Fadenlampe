@@ -24,14 +24,23 @@ export function halter(s) {
   o.ri = klemm(s.oI / 2, 15, o.ra - 21); u.ri = klemm(s.uI / 2, 15, u.ra - 21);
   o.form = s.oForm; u.form = s.uForm;
   for (const h of [o, u]) { h.x = h.ra - 20; h.nut = h.ra - 10; h.hub = h.ra + 6; h.m3 = h.ra - 15; }   // Innenkante, Schlitzgrund, Außenkante, Schraube
-  o.v = o.z - o.d / 2 - 16; o.b = o.z + o.d / 2 + 7; u.v = u.z - u.d / 2 - 9; u.b = u.z + u.d / 2 + 16;     // Block von..bis
+  // Lippen über und unter der Platte: so hoch wie die Rippe dort breit ist, mindestens der Mindeststeg. Nur M3 braucht einen höheren Block.
+  const v = verbindung(s), m3 = v === 'm3', lippe = h => Math.max(s.lippe, v === 'stift' ? 5 : 2, (s.band - h.d) / 2), lo = lippe(o), lu = lippe(u);
+  o.auf = m3 ? klemm(lo, 7, 12) : lo; o.ab = m3 ? Math.max(16, lo) : lo; u.auf = m3 ? klemm(lu, 9, 12) : lu; u.ab = m3 ? Math.max(16, lu) : lu;      // auf: Seite, von der Schraube oder Stift kommt
+  for (const h of [o, u]) h.steg = Math.min(h.auf, h.ab);
+  o.v = o.z - o.d / 2 - o.ab; o.b = o.z + o.d / 2 + o.auf; u.v = u.z - u.d / 2 - u.auf; u.b = u.z + u.d / 2 + u.ab;     // Block von..bis
   return { o, u, dr: u.ra - 74 };                                                                        // dr: Sockel breiter/schmaler
 }
 export const birne = s => ({ ...art(s).birne, d: s.birneD, l: s.birneL });       // eingestelltes Leuchtmittel
 export const ringMitte = s => halter(s).o.z;
-export const schraube = (h, lippe) => [16, 20, 25, 30].find(l => l >= lippe + h.d + 5.8) || 30;
+// Verbindung Rippe und Platte: steck (nur Schlitze), klemm (Noppen im Schlitz), stift (Filament 1,75 mm), m3 (Schraube)
+export const verbindung = s => haengt(s) ? s.vH : s.vT;
+const BOHRUNG = { m3: { platte: 3.6, lippe: 3.4, kern: 2.6 }, stift: { platte: 2.1, lippe: 2.1, kern: 1.9 } };
+const kernTiefe = (s, h) => verbindung(s) === 'm3' ? 10.3 : Math.min(h.ab - 1.2, 8);
+export const schraube = h => [16, 20, 25, 30].find(l => l >= h.auf + h.d + 5.6) || 30;
+export const stift = (s, h) => Math.floor(h.auf + h.d + kernTiefe(s, h));
 export const haengt = s => art(s).haengt;                  // Platte mit Fassung oben statt Deck unten
-export const geschraubt = s => haengt(s) ? s.schraubH : s.schraubT;       // M3-Sicherung an oder aus, je Bauart gemerkt
+export const gebohrt = s => verbindung(s) in BOHRUNG;     // Schraube oder Stift geht senkrecht durch Rippe und Platte
 export const formHoehe = s => s.rahmen;                   // Rahmenhöhe, mittig zwischen den Haltern
 export const formUnten = s => (2 * deck(s) - 2.5 + s.hoehe) / 2 + .95 - s.rahmen / 2;
 export const zuMM = (s, [u, v]) => [innen(s) + u * s.breite, formUnten(s) + v * formHoehe(s)];
@@ -197,7 +206,7 @@ export function rippe(s) {
     form = t(form.subtract(poly([[0, D0 - s.uH - 12], [u.ra + 3.6, D0 - s.uH - 12], ...k.map(p => [p[0] + 1.6, p[1]]), [e[0] + 1.6, e[1] - (A0.frei ? 0 : 20)], [0, e[1] - (A0.frei ? 0 : 20)]])));
     if (!A0.frei) form = t(form.subtract(poly(rechteck(-400, -500, 900, 2))));       // Tischfläche
   }
-  if (geschraubt(s)) form = t(form.subtract(t(poly(rechteck(-400, oben, o.x + 9.5, 900)).add(poly(rechteck(-400, -500, u.x + 9.5, unten))))));   // Platz für den Schraubendreher
+  if (gebohrt(s)) form = t(form.subtract(t(poly(rechteck(-400, oben, o.x + 9.5, 900)).add(poly(rechteck(-400, -500, u.x + 9.5, unten))))));   // Platz für den Schraubendreher
   const rumpf = (a, b) => [[a(unten), unten], [b(unten), unten], [b(u.b), u.b], [b(o.v), o.v], [b(oben), oben], [a(oben), oben], [a(o.v), o.v], [a(u.b), u.b]], hub = poly(rumpf(xi, xh));
   let voll = t(hub.add(form));
   const teile = voll.decompose().map(t);
@@ -240,21 +249,20 @@ export function rippe(s) {
     // Kehlen nur dort füllen, wo sie ganz im Bereich der Aufnahme liegen
     const kehlen = t(t(off(off(A, 9), -9).intersect(voll)).subtract(A)).decompose().map(t).filter(k => k.area() > .05 && t(k.subtract(z1)).area() < .01);
     const C1 = kehlen.length ? t(A.add(t(CS.union(kehlen.map(k => off(k, .02)))))) : A;
-    for (const R of [7, 5, 3]) { const D = t(t(C1.subtract(z0)).add(t(off(off(C1, -R), R).intersect(off(z0, .01))))); if (ganz(D)) { B = D; break; } }
-    if (geschraubt(s)) B = t(B.subtract(t(poly(rechteck(-400, oben, o.m3 + 4, 900)).add(poly(rechteck(-400, -500, u.m3 + 4, unten))))));
+    const soll = t(C1.intersect(z0)).area();                         // schmale Blöcke nur so weit runden, dass die Aufnahme stehen bleibt
+    for (const R of [7, 5, 3, 2]) { if (2 * R > Math.min(oben - o.v, u.b - unten) - .5) continue; const D = t(t(C1.subtract(z0)).add(t(off(off(C1, -R), R).intersect(off(z0, .01))))); if (ganz(D) && t(D.intersect(z0)).area() > soll * .85) { B = D; break; } }
+    if (gebohrt(s)) B = t(B.subtract(t(poly(rechteck(-400, oben, o.m3 + 4, 900)).add(poly(rechteck(-400, -500, u.m3 + 4, unten))))));
     B = t(B.simplify(.03));
     netto = B; minus.length = 0;
   }
   for (const h of [u, o]) minus.push(poly(rechteck(h.x - 10, h.z - (h.d + s.spiel) / 2, h.nut, h.z + (h.d + s.spiel) / 2)));
-  const kb = s.kordel + s.kBreit, r = kb / 2, kt = Math.max(s.rTief, r + .05);
-  const rillen = [];
-  K.p.forEach((q, i) => {
-    const [nx, nz] = K.nrm[i], g = [];
-    for (let j = 0; j <= 8; j++) { const w = Math.PI * j / 8, a = -(kt - r) - r * Math.sin(w), b = r * Math.cos(w); g.push([q[0] + nx * a - nz * b, q[1] + nz * a + nx * b]); }
-    for (const b of [-r, r]) g.push([q[0] + nx * 2.2 - nz * b, q[1] + nz * 2.2 + nx * b]);
-    rillen.push(poly(g));
-  }); minus.push(...rillen);
+  const { profil, kt } = rillenProfil(s), kb = s.kordel + s.kBreit, rillen = [], schnitt = [...profil, ...profil.slice(0, -1).reverse().map(([a, b]) => [a, -b])];
+  K.p.forEach((q, i) => { const [nx, nz] = K.nrm[i]; rillen.push(poly(schnitt.map(([a, b]) => [q[0] - nx * a - nz * b, q[1] - nz * a + nx * b]))); }); minus.push(...rillen);
   netto = t(netto.subtract(t(CS.union(minus))));
+  if (verbindung(s) === 'klemm') {                                    // Noppen an beiden Schlitzflanken, zusammen 0,2 mm Übermaß
+    const p = s.spiel / 2 + .1, n = []; for (const h of [u, o]) for (const x of [h.m3 - 2, h.m3 + 2.5]) for (const v of [-1, 1]) n.push(t(t(CS.circle(.9, 24)).translate(x, h.z + v * ((h.d + s.spiel) / 2 + .9 - p))));
+    netto = t(netto.add(t(CS.union(n))));
+  }
   const st = netto.decompose().map(t);
   if (st.length > 1) netto = st.reduce((a, b) => b.area() > a.area() ? b : a);
   if (st.filter(x => x.area() > 12).length > 1) W.push('zerteilt');
@@ -263,9 +271,10 @@ export function rippe(s) {
   // Für die Festigkeit: Die Zähne zwischen den Rillen tragen nicht mit, es zählt nur der durchgehende Querschnitt darunter
   let trag = polys; if (rillen.length > 1) { const g = Math.min((K.teilung - kb) / 2 + .2, kt), R = t(t(t(CS.union(rillen)).offset(g, 'Miter', 2, 16)).offset(-g, 'Miter', 2, 16)), x = t(netto.subtract(R)).decompose().map(t); if (x.length) trag = x.reduce((a, b) => b.area() > a.area() ? b : a).toPolygons().map(p => p.map(q => [q[0], q[1]])); }
   let flach = t(netto.extrude(s.dicke));
-  if (geschraubt(s)) {                                                // M3 x 20 von oben und von unten: Durchgang in der Lippe, Kernloch dahinter
+  if (gebohrt(s) && s.dicke >= BOHRUNG[verbindung(s)].lippe + .8) {                            // oben von oben, unten von unten: Durchgang in der Lippe, Kernloch dahinter
+    const q = BOHRUNG[verbindung(s)], to = kernTiefe(s, o), tu = kernTiefe(s, u);
     const loch = (x, y0, y1, d) => t(t(t(M.Manifold.cylinder(y1 - y0, d / 2, d / 2, 24)).rotate(-90, 0, 0)).translate(x, y0, s.dicke / 2));
-    flach = t(flach.subtract(t(M.Manifold.union([loch(o.m3, o.z, oben + 1, 3.4), loch(o.m3, o.z - o.d / 2 - 10.3, o.z, 2.6), loch(u.m3, unten - 1, u.z, 3.4), loch(u.m3, u.z, u.z + u.d / 2 + 10.3, 2.6)]))));
+    flach = t(flach.subtract(t(M.Manifold.union([loch(o.m3, o.z, oben + 1, q.lippe), loch(o.m3, o.z - o.d / 2 - to, o.z, q.kern), loch(u.m3, unten - 1, u.z, q.lippe), loch(u.m3, u.z, u.z + u.d / 2 + tu, q.kern)]))));
   }
   let nummern = null;
   if (s.gAn && K.n) {
@@ -279,6 +288,16 @@ export function rippe(s) {
 }
 const schwerpunkt = ps => { let A = 0, Z = 0; for (const p of ps) for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const c = p[j][0] * p[i][1] - p[i][0] * p[j][1]; A += c / 2; Z += (p[j][1] + p[i][1]) * c / 6; } return Z / A; };
 
+// Querschnitt einer Rille als halbes Profil [Tiefe, halbe Breite] von außen bis zum Grund. lage: Tiefe der Kordelmitte, eng: engste Stelle
+export function rillenProfil(s) {
+  const r = (s.kordel + s.kBreit) / 2, kt = Math.max(s.rTief, r + .05), rn = klemm(s.kordel * (1 - s.zwick / 100) / 2, .2, r), h = Math.min(s.hals, kt - r), p = []; let lage = kt - s.kordel / 2, eng = r, grund = r;
+  if (s.rForm === 'engpass' && h > .15) { p.push([-2.2, r]); for (let i = 0; i <= 10; i++) p.push([h * i / 10, rn + (r - rn) * (i / 5 - 1) ** 2]); eng = rn; }       // runde Nasen an beiden Flanken
+  else if (s.rForm === 'klemm') { p.push([-2.2, r]); const e = Math.min(1, kt - rn); for (let i = 0; i <= 6; i++) p.push([e * i / 6, rn + (r - rn) * (1 - i / 6) ** 2]); eng = grund = rn; }      // Einlauf, dann durchgehend eng
+  else if (s.rForm === 'keil') { p.push([-2.2, r], [0, r]); eng = grund = rn; if (r - rn > .01) lage = Math.min(lage, Math.max(0, (kt - rn) * (r - s.kordel * .46) / (r - rn))); }                       // liegt dort, wo die Flanken greifen
+  else p.push([-2.2, r]);
+  for (let j = 0; j <= 6; j++) { const w = Math.PI / 2 * j / 6; p.push([kt - grund + grund * Math.sin(w), j === 6 ? 0 : grund * Math.cos(w)]); }
+  return { profil: p, kt, lage, eng: 2 * eng, hals: h };
+}
 function kerben(s, C, xs, xh) {
   // zusammenhängende Läufe außerhalb der Halterlinie, um xs abgerückt
   const f = q => q[0] - xh(q[1]) - xs;
@@ -297,7 +316,7 @@ function kerben(s, C, xs, xh) {
     const d = rand + i * g, a = an(d - 1.2), b = an(d + 1.2), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     p.push(an(d)); nrm.push([-(b[1] - a[1]) / l, (b[0] - a[0]) / l]);
   }
-  const tief = Math.max(s.rTief, (s.kordel + s.kBreit) / 2 + .05) - s.kordel / 2;                     // Lage der Kordelmitte
+  const tief = rillenProfil(s).lage;                                                                 // Lage der Kordelmitte
   const F = p.map((q, i) => [q[0] - nrm[i][0] * tief, q[1] - nrm[i][1] * tief]);
   const k = { n: N, p, nrm, xs, teilung: g, F };
   k.nach = i => s.muster === 'kreuz' ? N - 1 - i : s.muster === 'parallel' ? i : (i + Math.round(s.versatz / 100 * N)) % N;
@@ -400,7 +419,7 @@ function lueftung(s, h, aussen) {        // liefert Lochfläche und Angaben dazu
       const feld = s.lTeilung === 'feld', p = Math.round(s.lPaket), U = s.lStegU, P = s.lGleich ? U : s.lStegP; let E = U, block, M = 1, start;
       if (feld) {
         block = 2 * Math.PI / s.anzahl; M = Math.round(s.lProFeld) + (s.lVersetzt && k % 2 ? 1 : 0); E = s.lGleich ? U : s.lStegR; start = Array.from({ length: s.anzahl }, (_, i) => i * block);
-        const min = s.dicke + s.spiel + 7.4; if (b > (geschraubt(s) ? h.m3 - 5 : h.nut - 4) && E < min) { E = min; info.rippensteg = min; }      // sonst würden die Löcher an den Rippen schief gekürzt
+        const min = s.dicke + s.spiel + 7.4; if (b > (gebohrt(s) ? h.m3 - 5 : h.nut - 4) && E < min) { E = min; info.rippensteg = min; }      // sonst würden die Löcher an den Rippen schief gekürzt
       } else { const { schritt, gruppen } = winkel({ ...s, lPaket: 1 }, m); block = schritt * rad; start = Array.from({ length: gruppen }, (_, i) => (i * schritt + s.lDreh + (s.lVersetzt && k % 2 ? schritt / 2 : 0)) * rad - block / 2); }
       const sektor = s.lForm === 'bogen' || s.lForm === 'keil'; let q = stegteilung(block, M, p, m, E, U, P);
       if (!sektor) for (let i = 0; i < 12; i++) { const d = Math.min(q.B, L); q = stegteilung(block, M, p, s.lForm === 'rechteck' ? a : s.lForm === 'lang' ? (q.B > L ? m : a + d / 2) : s.lForm === 'tropfen' ? b - d / 2 : m, E, U, P); }
@@ -423,7 +442,7 @@ function lueftung(s, h, aussen) {        // liefert Lochfläche und Angaben dazu
   // Freihalten: Außenrand, Fassung, Steckschlitze und Schrauben der Rippen
   if (!alle.length) return { flaeche: null, info };
   const fest = [t(CS.circle(s.fassung / 2 + Math.min(3, s.lInnen), 96))], b = (s.dicke + s.spiel) / 2 + 3.5;
-  for (let i = 0; i < s.anzahl; i++) fest.push(t(poly(rechteck(geschraubt(s) ? h.m3 - 5 : h.nut - 4, -b, h.ra + 9, b)).rotate(i * 360 / s.anzahl)));
+  for (let i = 0; i < s.anzahl; i++) fest.push(t(poly(rechteck(gebohrt(s) ? h.m3 - 5 : h.nut - 4, -b, h.ra + 9, b)).rotate(i * 360 / s.anzahl)));
   const frei = t(off(aussen, -Math.max(haengt(s) ? 3 : 8, Math.min(s.lAussen, 8)) + .15).subtract(t(CS.union(fest))));
   const gut = []; for (const c of alle) { let d = t(c.intersect(frei)); const A = c.area(); if (d.area() < A - .05) { info.beschnitten++; d = off(off(d, -.7), .7); } if (d.area() > 3) { gut.push(d); info.zahl++; } }
   return { flaeche: gut.length ? t(t(CS.union(gut)).simplify(.01)) : null, info };
@@ -439,7 +458,7 @@ export function lochbild(s) {            // Draufsicht und Tragfähigkeit der Pl
 }
 function schlitze(s, h) {
   const l = [], b = s.dicke + s.spiel;
-  for (let i = 0; i < s.anzahl; i++) { const w = i * 360 / s.anzahl; l.push(t(poly(rechteck(h.nut - .2, -b / 2, h.ra + 30, b / 2)).rotate(w))); if (geschraubt(s)) l.push(t(t(t(CS.circle(1.8, 24)).translate(h.m3, 0)).rotate(w))); }
+  for (let i = 0; i < s.anzahl; i++) { const w = i * 360 / s.anzahl; l.push(t(poly(rechteck(h.nut - .2, -b / 2, h.ra + 30, b / 2)).rotate(w))); if (gebohrt(s)) l.push(t(t(t(CS.circle(BOHRUNG[verbindung(s)].platte / 2, 24)).translate(h.m3, 0)).rotate(w))); }
   return l;
 }
 export function platte(s) {              // Halteplatte der Hängelampe: trägt Fassung und Rippen
@@ -468,7 +487,7 @@ const KASTEN = {
   deck(s) {
     const H = halter(s).u, D = deck(s), b = s.dicke + s.spiel, l = [], lu = lueftung(s, H, t(CS.circle(H.ra, 160))).flaeche;
     l.push(...KASTEN.ring(KASTEN.quader(H.nut - .2, H.nut + 60, -b / 2, b / 2, D - s.uH - 12, D + 3), s.anzahl), KASTEN.zylinder(s.fassung, D - s.uH - 7, D + 8));
-    if (lu) l.push(t(t(lu.extrude(s.uH + 15)).translate(0, 0, D - s.uH - 7))); if (geschraubt(s)) l.push(...KASTEN.ring(KASTEN.zylinder(3.6, D - s.uH - 7, D + 8, H.m3), s.anzahl));
+    if (lu) l.push(t(t(lu.extrude(s.uH + 15)).translate(0, 0, D - s.uH - 7))); if (gebohrt(s)) l.push(...KASTEN.ring(KASTEN.zylinder(BOHRUNG[verbindung(s)].platte, D - s.uH - 7, D + 8, H.m3), s.anzahl));
     if (s.gRing) { const n = rippenNummern(s, H, deckFlaeche(s, H, lu)), d = tiefe(s, s.uH); if (n.striche.length) l.push(t(t(strichFlaeche(n.striche, strichbreite(s, s.gRH)).extrude(d + 1)).translate(0, 0, D - d))); } return l;
   },
   // Deck auf die eingestellte Dicke bringen (die Körper sind mit 5 mm gezeichnet)

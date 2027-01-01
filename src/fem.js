@@ -42,7 +42,7 @@ export function fem(polys, t, lasten, einsp, opt = {}) {
     const [i, j] = zellen[bz], r = Math.max(-1, Math.min(1, (px - x0 - i * h) / h * 2 - 1)), s = Math.max(-1, Math.min(1, (py - y0 - j * h) / h * 2 - 1));
     for (let k = 0; k < 4; k++) { const w = (1 + X[k] * r) * (1 + Y[k] * s) / 4, n = ek[bz][k]; if (fest[n] === 1) Fz += w * fy; if (fest[n] < 0) { f0[2 * n] += w * fx; f0[2 * n + 1] += w * fy; } }
   }
-  if (!chol(K1)) return null;
+  if (!chol(K1)) { return null; }
   const a0 = loes(K1, f0), a1 = loes(K1, f1);
   // Der Ring schwebt: Höhe so wählen, dass er keine senkrechte Kraft aufnimmt
   const reak = u => { let R = 0; ek.forEach((e, z) => { for (let a = 0; a < 4; a++) if (fest[e[a]] === 1) for (let b = 0; b < 8; b++) R += H[2 * a + 1][b] * zellen[z][2] * t * u[e[b >> 1] * 2 + (b & 1)]; }); return R; };
@@ -85,7 +85,7 @@ export function stabil({ polys, dicke, last, o, u, zug }) {
   const z = zug / 102, eb = [u, o].map(h => [0, h.hub - 4, h.z - h.d / 2 - 1, h.z + h.d / 2 + 1, h.z, h.nut]);
   const frei = fem(polys, dicke, last, eb);                  // Ring bzw. unterer Ring hängt nur an den Rippen, nimmt also keine Höhenkraft auf
   if (!frei) return null;
-  const f = { biegung: DAUERFEST / frei.sigma / z, knick: KNICK * frei.knick / z, halter: HALTER * dicke / 7 / Math.max(1, ...frei.mom.map(Math.abs)) / z };
+  const f = { biegung: DAUERFEST / frei.sigma / z, knick: KNICK * frei.knick / z, halter: HALTER * dicke / 7 / Math.max(1, ...frei.mom.map((m, i) => Math.abs(m) / Math.min(1, ((i ? o : u).steg ?? 7) / 7) ** 2)) / z };
   const art = Object.keys(f).reduce((a, b) => f[b] < f[a] ? b : a);
   return { f, art, faktor: f[art], weg: frei.weg * WEG * z, ort: frei.ort };
 }
