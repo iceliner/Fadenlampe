@@ -21,13 +21,13 @@ const klemm = (x, a, b) => Math.min(b, Math.max(a, x));
 // Maße der Halter: o = oben (Ring oder Platte), u = unten (Sockeldeck oder Ring). ra Außenradius, ri Öffnung, d Dicke, z Mitte
 export function halter(s) {
   const o = { ra: s.oD / 2, d: s.oH, z: deck(s) + s.hoehe + s.oL }, u = haengt(s) ? { ra: s.uD / 2, d: s.uH, z: deck(s) - 2.5 + s.uL } : { ra: s.uD / 2, d: s.uH, z: deck(s) - s.uH / 2 };
-  o.ri = klemm(s.oI / 2, 15, o.ra - 21); u.ri = klemm(s.uI / 2, 15, u.ra - 21);
+  o.ri = klemm(s.oI / 2, 15, o.ra - 2 * s.steck - 1); u.ri = klemm(s.uI / 2, 15, u.ra - 2 * s.steck - 1);
   o.form = s.oForm; u.form = s.uForm;
-  for (const h of [o, u]) { h.x = h.ra - 20; h.nut = h.ra - 10; h.hub = h.ra + 6; h.m3 = h.ra - 15; }   // Innenkante, Schlitzgrund, Außenkante, Schraube
+  for (const h of [o, u]) { h.x = h.ra - 2 * s.steck; h.nut = h.ra - s.steck; h.hub = h.ra + 6; h.m3 = h.ra - 1.5 * s.steck; }   // Innenkante, Schlitzgrund, Außenkante, Schraube. Rippe und Platte greifen je um die Stecktiefe ineinander
   // Lippen über und unter der Platte: so hoch wie die Rippe dort breit ist, mindestens der Mindeststeg. Nur M3 braucht einen höheren Block.
   const v = verbindung(s), m3 = v === 'm3', lippe = h => Math.max(s.lippe, v === 'stift' ? 5 : 2, (s.band - h.d) / 2), lo = lippe(o), lu = lippe(u);
   o.auf = m3 ? klemm(lo, 7, 12) : lo; o.ab = m3 ? Math.max(16, lo) : lo; u.auf = m3 ? klemm(lu, 9, 12) : lu; u.ab = m3 ? Math.max(16, lu) : lu;      // auf: Seite, von der Schraube oder Stift kommt
-  for (const h of [o, u]) h.steg = Math.min(h.auf, h.ab);
+  for (const h of [o, u]) h.steg = Math.min(h.auf, h.ab); u.frei = Math.max(12, u.auf + 1.5);                // so tief müssen die Schlitze unter das Deck reichen
   o.v = o.z - o.d / 2 - o.ab; o.b = o.z + o.d / 2 + o.auf; u.v = u.z - u.d / 2 - u.auf; u.b = u.z + u.d / 2 + u.ab;     // Block von..bis
   return { o, u, dr: u.ra - 74 };                                                                        // dr: Sockel breiter/schmaler
 }
@@ -202,11 +202,11 @@ export function rippe(s) {
   // Freihalten: Lampeninneres, Sockel, Tischfläche
   form = t(form.subtract(poly([[-400, -500], [u.x, -500], [u.x, u.b], [o.x, o.v], [o.x, 900], [-400, 900]])));
   if (!haengt(s)) {
-    const k = A0.koerper(s).filter(p => p[1] < D0 - s.uH - 12), e = k[k.length - 1];
-    form = t(form.subtract(poly([[0, D0 - s.uH - 12], [u.ra + 3.6, D0 - s.uH - 12], ...k.map(p => [p[0] + 1.6, p[1]]), [e[0] + 1.6, e[1] - (A0.frei ? 0 : 20)], [0, e[1] - (A0.frei ? 0 : 20)]])));
+    const k = A0.koerper(s).filter(p => p[1] < D0 - s.uH - u.frei), e = k[k.length - 1];
+    form = t(form.subtract(poly([[0, D0 - s.uH - u.frei], [u.ra + 3.6, D0 - s.uH - u.frei], ...k.map(p => [p[0] + 1.6, p[1]]), [e[0] + 1.6, e[1] - (A0.frei ? 0 : 20)], [0, e[1] - (A0.frei ? 0 : 20)]])));
     if (!A0.frei) form = t(form.subtract(poly(rechteck(-400, -500, 900, 2))));       // Tischfläche
   }
-  if (gebohrt(s)) form = t(form.subtract(t(poly(rechteck(-400, oben, o.x + 9.5, 900)).add(poly(rechteck(-400, -500, u.x + 9.5, unten))))));   // Platz für den Schraubendreher
+  if (gebohrt(s)) form = t(form.subtract(t(poly(rechteck(-400, oben, o.m3 + 4.5, 900)).add(poly(rechteck(-400, -500, u.m3 + 4.5, unten))))));   // Platz für den Schraubendreher
   const rumpf = (a, b) => [[a(unten), unten], [b(unten), unten], [b(u.b), u.b], [b(o.v), o.v], [b(oben), oben], [a(oben), oben], [a(o.v), o.v], [a(u.b), u.b]], hub = poly(rumpf(xi, xh));
   let voll = t(hub.add(form));
   const teile = voll.decompose().map(t);
@@ -260,7 +260,7 @@ export function rippe(s) {
   K.p.forEach((q, i) => { const [nx, nz] = K.nrm[i]; rillen.push(poly(schnitt.map(([a, b]) => [q[0] - nx * a - nz * b, q[1] - nz * a + nx * b]))); }); minus.push(...rillen);
   netto = t(netto.subtract(t(CS.union(minus))));
   if (verbindung(s) === 'klemm') {                                    // Noppen an beiden Schlitzflanken, zusammen 0,2 mm Übermaß
-    const p = s.spiel / 2 + .1, n = []; for (const h of [u, o]) for (const x of [h.m3 - 2, h.m3 + 2.5]) for (const v of [-1, 1]) n.push(t(t(CS.circle(.9, 24)).translate(x, h.z + v * ((h.d + s.spiel) / 2 + .9 - p))));
+    const p = s.spiel / 2 + .1, n = []; for (const h of [u, o]) for (const x of [h.m3 - .2 * s.steck, h.m3 + .22 * s.steck]) for (const v of [-1, 1]) n.push(t(t(CS.circle(.9, 24)).translate(x, h.z + v * ((h.d + s.spiel) / 2 + .9 - p))));
     netto = t(netto.add(t(CS.union(n))));
   }
   const st = netto.decompose().map(t);
@@ -448,7 +448,7 @@ function lueftung(s, h, aussen) {        // liefert Lochfläche und Angaben dazu
   return { flaeche: gut.length ? t(t(CS.union(gut)).simplify(.01)) : null, info };
 }
 export function lochbild(s) {            // Draufsicht und Tragfähigkeit der Platte bzw. des Sockeldecks
-  const H = halter(s), h = haengt(s) ? H.o : H.u, A = haengt(s) ? scheibe2d(s, h, h.ra - 11) : t(CS.circle(h.ra + 2, 160)), { flaeche, info } = lueftung(s, h, A);
+  const H = halter(s), h = haengt(s) ? H.o : H.u, A = haengt(s) ? scheibe2d(s, h, h.nut - 1) : t(CS.circle(h.ra + 2, 160)), { flaeche, info } = lueftung(s, h, A);
   let c = t(A.subtract(t(CS.union([t(CS.circle(s.fassung / 2, 96)), ...schlitze(s, h)])))); if (flaeche) c = t(c.subtract(flaeche));
   const st = c.decompose().map(t).filter(x => x.area() > 1); info.zerfallen = st.length > 1;
   const auf = t(t(c.offset(-1.2, 'Round', 2, 24)).offset(1.21, 'Round', 2, 24)); info.duenn = t(c.subtract(auf)).decompose().map(t).filter(x => x.area() > 2.5).length;
@@ -462,7 +462,7 @@ function schlitze(s, h) {
   return l;
 }
 export function platte(s) {              // Halteplatte der Hängelampe: trägt Fassung und Rippen
-  const { o } = halter(s), A = scheibe2d(s, o, o.ra - 11), l = lueftung(s, o, A).flaeche, weg = [t(CS.circle(s.fassung / 2, 96)), ...schlitze(s, o)]; if (l) weg.push(l);
+  const { o } = halter(s), A = scheibe2d(s, o, o.nut - 1), l = lueftung(s, o, A).flaeche, weg = [t(CS.circle(s.fassung / 2, 96)), ...schlitze(s, o)]; if (l) weg.push(l);
   const e = graviert(s, o, t(t(A.subtract(t(CS.union(weg)))).simplify(.01))); raeumen(); return e;
 }
 export function ring(s) {                // offener Ring: Tischlampe oben, Hängelampe unten
@@ -483,10 +483,13 @@ const KASTEN = {
   laengs: (p, b) => t(t(poly(p).extrude(b)).transform([0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, -b / 2, 0, 0, 1])),                           // Umriss [[y, z], ...] in x-Richtung, mittig
   drehen, ring: (o, n, start = 0) => Array.from({ length: n }, (_, i) => drehen(o, start + i * 2 * Math.PI / n)),
   plus: l => t(M.Manifold.union(l)), minus: (a, l) => t(a.subtract(t(M.Manifold.union(l)))),
+  huelle: l => t(M.Manifold.hull(l)),
+  // Platz für die Rippen: Schlitz durch das Deck und Freiraum für den Steg darunter
+  schlitze(s) { const H = halter(s).u, D = deck(s), b = s.dicke + s.spiel; return [...KASTEN.ring(KASTEN.quader(H.nut - .2, H.nut + 60, -b / 2, b / 2, D - s.uH - H.frei, D + 3), s.anzahl), ...KASTEN.ring(KASTEN.quader(H.x - 1, H.nut + 1, -b / 2, b / 2, D - s.uH - H.frei, D - s.uH - .01), s.anzahl)]; },
   // Deck ausarbeiten: Rippenschlitze, Fassung, Lüftung, Schrauben. Gehört in jede Art mit Fassung unten.
   deck(s) {
-    const H = halter(s).u, D = deck(s), b = s.dicke + s.spiel, l = [], lu = lueftung(s, H, t(CS.circle(H.ra, 160))).flaeche;
-    l.push(...KASTEN.ring(KASTEN.quader(H.nut - .2, H.nut + 60, -b / 2, b / 2, D - s.uH - 12, D + 3), s.anzahl), KASTEN.zylinder(s.fassung, D - s.uH - 7, D + 8));
+    const H = halter(s).u, D = deck(s), l = [], lu = lueftung(s, H, t(CS.circle(H.ra, 160))).flaeche;
+    l.push(...KASTEN.schlitze(s), KASTEN.zylinder(s.fassung, D - s.uH - 7, D + 8));
     if (lu) l.push(t(t(lu.extrude(s.uH + 15)).translate(0, 0, D - s.uH - 7))); if (gebohrt(s)) l.push(...KASTEN.ring(KASTEN.zylinder(BOHRUNG[verbindung(s)].platte, D - s.uH - 7, D + 8, H.m3), s.anzahl));
     if (s.gRing) { const n = rippenNummern(s, H, deckFlaeche(s, H, lu)), d = tiefe(s, s.uH); if (n.striche.length) l.push(t(t(strichFlaeche(n.striche, strichbreite(s, s.gRH)).extrude(d + 1)).translate(0, 0, D - d))); } return l;
   },
@@ -505,10 +508,10 @@ const KASTEN = {
 // Die Kerben am Rand zählen mit: 1 Kerbe = 0,2 mm Spiel, 5 Kerben = 0,6 mm.
 export const PROBE = [.2, .3, .4, .5, .6];
 export const passprobe = s => bauen(k => {
-  const d = halter(s).o.d, teil = (x0, dick, breite) => { const t0 = breite + 12, B = 5 * t0 + 6, l = [];
-    PROBE.forEach((sp, i) => { const m = x0 + 6 + breite / 2 + i * t0 + 3, b = breite + sp; l.push(k.quader(m - b / 2, m + b / 2, 12, 40, -1, dick + 1)); for (let j = 0; j <= i; j++) { const x = m + (j - i / 2) * 2.6; l.push(k.quader(x - .6, x + .6, -1, 1.6, -1, dick + 1)); } });
-    return [k.minus(k.quader(x0, x0 + B, 0, 24, 0, dick), l), B]; };
-  const [a, B] = teil(0, d, s.dicke), [b] = teil(0, s.dicke, d); return k.plus([a, b.translate(0, 32, 0)]);
+  const d = halter(s).o.d, T = s.steck, teil = (x0, dick, breite) => { const t0 = breite + 12, B = 5 * t0 + 6, l = [];
+    PROBE.forEach((sp, i) => { const m = x0 + 6 + breite / 2 + i * t0 + 3, b = breite + sp; l.push(k.quader(m - b / 2, m + b / 2, T + 2, 2 * T + 20, -1, dick + 1)); for (let j = 0; j <= i; j++) { const x = m + (j - i / 2) * 2.6; l.push(k.quader(x - .6, x + .6, -1, 1.6, -1, dick + 1)); } });
+    return [k.minus(k.quader(x0, x0 + B, 0, 2 * T + 4, 0, dick), l), B]; };
+  const [a, B] = teil(0, d, s.dicke), [b] = teil(0, s.dicke, d); return k.plus([a, b.translate(0, 2 * T + 12, 0)]);
 });
 
 // ---------- Export ----------

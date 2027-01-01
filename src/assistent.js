@@ -1,7 +1,7 @@
 // Maske „Neues Projekt“: Lampenart, Form, Größe
 import * as G from './geo.js';
 import { seite } from './bild.js';
-import { BETTEN, BIRNEN, bettMass, neuerStand, artWechseln, gesamt, setzeDurchmesser, setzeSchirm, setzeHoehe, hoehenRegler, skaliere, vorlageAnwenden } from './werte.js';
+import { SOCKEL, BETTEN, BIRNEN, bettMass, neuerStand, artWechseln, gesamt, setzeDurchmesser, setzeSchirm, setzeHoehe, hoehenRegler, skaliere, vorlageAnwenden } from './werte.js';
 
 const el = (t, a = {}, ...k) => { const e = document.createElement(t); for (const [n, w] of Object.entries(a)) n in e && n !== 'list' ? e[n] = w : e.setAttribute(n, w); e.append(...k); return e; };
 export function vorlagenBild(v) {
@@ -21,7 +21,7 @@ export function assistent(dlg, { fertig, weiter, projekte }) {
   const TITEL = ['Lampenart', 'Form', 'Größe'];
   const namen = () => `${G.art(N).name} ${zeichnen ? 'eigene Form' : G.VORLAGEN.find(v => v.id === N.tpl)?.name || ''}`.trim();
   const bild = () => { q('#a-bild').innerHTML = seite(N, { masse: true }); const gross = zuGross(N), ok = !gross || (zeichnen && gross === 'Rippe'); q('#a-passt').textContent = N.bett === 'ohne' ? 'Ohne Druckbett-Begrenzung.' : ok ? 'Alle Teile passen aufs Druckbett.' : `Für das Druckbett zu groß: ${gross}.`; q('#a-passt').className = ok ? '' : 'rot'; const k = q('#a-ein'); if (k) k.hidden = ok; };
-  const basis = f => { const t = { tpl: N.tpl, a: N.a, b: N.b, bauch: N.bauch, bett: N.bett, bettX: N.bettX, bettY: N.bettY, bettZ: N.bettZ, anzahl: N.anzahl, birneD: N.birneD, birneL: N.birneL }, typ = N.typ; N = neuerStand(typ); Object.assign(N, t); vorlageAnwenden(N); if (f !== 1) skaliere(N, f); faktor = f; };
+  const basis = f => { const t = { tpl: N.tpl, a: N.a, b: N.b, bauch: N.bauch, bett: N.bett, bettX: N.bettX, bettY: N.bettY, bettZ: N.bettZ, anzahl: N.anzahl, birneD: N.birneD, birneL: N.birneL, sArt: N.sArt }, typ = N.typ; N = neuerStand(typ); Object.assign(N, t); vorlageAnwenden(N); if (f !== 1) skaliere(N, f); faktor = f; };
   const zahl = (text, eh, wert, min, max, st, tun) => { const i = el('input', { type: 'number', min, max, step: st, value: Math.round(wert), id: 'a-' + text.replace(/\W/g, '') }), z = el('div', { className: 'r' }, el('label', { htmlFor: i.id }, text + ' ', el('span', {}, eh)), i); i.onchange = () => { if (Number.isFinite(i.valueAsNumber)) tun(Math.min(max, Math.max(min, i.valueAsNumber))); zeige(); }; return z; };
   const regler = (k, text, min, max, st = 1) => { const i = el('input', { type: 'range', min, max, step: st, value: N[k], id: 'a-' + k }), o = el('output', {}, String(N[k])); i.oninput = () => { N[k] = i.valueAsNumber; o.textContent = N[k]; vorlageAnwenden(N); bild(); }; return el('div', { className: 'a-regler' }, el('label', { htmlFor: i.id }, text), o, i); };
   const auswahl = (text, l, wert, tun) => { const s = el('select', { id: 'a-' + text.replace(/\W/g, '') }, ...l.map(([v, n]) => new Option(n, v, false, v === wert))); s.onchange = () => { tun(s.value); zeige(); }; return el('div', { className: 'w' }, el('label', { htmlFor: s.id }, text), s); };
@@ -39,6 +39,7 @@ export function assistent(dlg, { fertig, weiter, projekte }) {
       const birne = BIRNEN.find(b => b[0] === `${N.birneD}x${N.birneL}`)?.[0] || 'eigen';
       const l = [gr, zahl('Durchmesser', 'mm', g.d, 120, 640, 1, x => { setzeDurchmesser(N, x); faktor = 0; }), zahl('Schirmhöhe', 'mm', g.schirm, 70, 420, 1, x => { setzeSchirm(N, x); faktor = 0; })];
       if (hoehenRegler(N)) l.push(zahl('Gesamthöhe', 'mm', g.h, 130, 2200, 1, x => { setzeHoehe(N, x); faktor = 0; }));
+      if (A.sockelwahl) l.push(auswahl('Sockel', SOCKEL, N.sArt, v => { N.sArt = v; }));
       l.push(zahl('Anzahl Rippen', '', N.anzahl, 3, 16, 1, x => { N.anzahl = Math.round(x); }), auswahl('Birne', BIRNEN.filter(b => b[0] !== 'eigen' || birne === 'eigen'), birne, v => { if (v !== 'eigen') [N.birneD, N.birneL] = v.split('x').map(Number); }), auswahl('Druckbett', BETTEN.filter(b => b[0] !== 'eigen'), N.bett, v => { N.bett = v; }), ein, el('div', { className: 'a-name' }, el('label', { htmlFor: 'a-name' }, 'Projektname'), nm)); return l;
     }];
   function zeige() {

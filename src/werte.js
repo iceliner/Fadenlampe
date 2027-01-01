@@ -1,6 +1,8 @@
 // Alle einstellbaren Werte: Regler, Startwerte, Grenzen, Auswahllisten und abgeleitete Gesamtmaße
 import * as G from './geo.js';
 import './lampen/index.js';
+import { SOCKEL } from './lampen/tischsockel.js';
+export { SOCKEL };
 import { garnStart, garnSaeubern } from './wolle.js';
 
 // Gruppe (= Feld r-... in index.html), Schlüssel, Name, min, max, Schritt, Einheit
@@ -17,15 +19,15 @@ export const REGLER = [
   ['l2', 'lAnzahl', 'Anzahl', 1, 90, 1, ''], ['l2', 'lProFeld', 'Anzahl je Rippenfeld', 1, 8, 1, ''], ['l2', 'lGrad', 'Winkelabstand', 2, 180, .5, '°'], ['l2', 'lDreh', 'Verdrehung', -90, 90, .5, '°'], ['l2', 'lPaket', 'Löcher je Paket', 1, 4, 1, ''],
   ['l3', 'lPgrad', 'Abstand im Paket', 2, 45, .5, '°'], ['l3', 'lPmm', 'Abstand im Paket', 3, 50, .5, 'mm'],
   ['birne', 'birneD', 'Birne Ø', 25, 130, 1, 'mm'], ['birne', 'birneL', 'Birne Länge', 50, 190, 1, 'mm'], ['birne', 'fassung', 'Loch für Fassung', 20, 60, .5, 'mm'], ['birne', 'kabel', 'Kabelauslass', 5.5, 10, .5, 'mm'],
-  ['faden', 'kerben', 'Rillen je Rippe', 5, 160, 1, ''], ['faden', 'kordel', 'Kordelstärke', .6, 5, .1, 'mm'], ['faden', 'rTief', 'Rillentiefe', 3, 50, .1, 'mm'], ['faden', 'zug', 'Fadenzug', 30, 300, 10, 'g'], ['versatz', 'versatz', 'Versatz', 5, 95, 1, '%'],
-  ['kerbe', 'kBreit', 'Breiter als Kordel', .2, 2, .1, 'mm'], ['kerbe', 'zwick', 'Zwickmaß, enger als Kordel', 0, 60, 5, '%'], ['kerbe', 'hals', 'Länge der Verengung', .6, 4, .1, 'mm'], ['kerbe', 'kRand', 'Abstand am Ende', 3, 40, .5, 'mm'],
+  ['faden', 'kerben', 'Rillen je Rippe', 5, 160, 1, ''], ['faden', 'kordel', 'Fadendicke', .6, 5, .1, 'mm'], ['faden', 'rTief', 'Rillentiefe', 3, 50, .1, 'mm'], ['faden', 'zug', 'Fadenzug', 30, 300, 10, 'g'], ['versatz', 'versatz', 'Versatz', 5, 95, 1, '%'],
+  ['kerbe', 'kBreit', 'Breiter als Faden', .2, 2, .1, 'mm'], ['kerbe', 'zwick', 'Zwickmaß, enger als Faden', 0, 60, 5, '%'], ['kerbe', 'hals', 'Länge der Verengung', .6, 4, .1, 'mm'], ['kerbe', 'kRand', 'Abstand am Ende', 3, 40, .5, 'mm'],
   ['wolle', 'wRapport', 'Länge eines Farbdurchlaufs', 5, 300, 1, 'm'], ['wolle', 'wStart', 'Verlauf beginnt bei', 0, 100, 1, '%'],
   ['grav', 'gJe', 'Zahl an jeder wievielten Rille', 0, 100, 1, ''], ['grav', 'gStr', 'Strich an jeder wievielten Rille', 0, 100, 1, ''], ['grav', 'gSL', 'Strichlänge', 1.5, 10, .5, 'mm'], ['grav', 'gH', 'Schrifthöhe', 2.5, 12, .5, 'mm'], ['ringnr', 'gRH', 'Schrifthöhe', 2.5, 10, .5, 'mm'], ['gt', 'gT', 'Gravurtiefe', .2, 1.5, .1, 'mm'],
-  ['pass', 'lippe', 'Mindeststeg über und unter der Platte', 2, 15, .5, 'mm'], ['pass', 'spiel', 'Spiel in Schlitzen', .1, .8, .05, 'mm'],
+  ['pass', 'steck', 'Stecktiefe', 5, 25, .5, 'mm'], ['pass', 'lippe', 'Mindeststeg über und unter der Platte', 2, 15, .5, 'mm'], ['pass', 'spiel', 'Spiel in Schlitzen', .1, .8, .05, 'mm'],
   ['bett', 'bettX', 'Breite', 100, 1000, 1, 'mm'], ['bett', 'bettY', 'Tiefe', 100, 1000, 1, 'mm'], ['bett', 'bettZ', 'Bauhöhe', 100, 1000, 1, 'mm']];
 for (const a of G.ARTEN) for (const e of a.eigene || []) if (!REGLER.some(r => r[1] === e[1])) REGLER.push(e.slice(0, 7));       // zusätzliche Regler der Lampenarten
 
-export const START = { v: 2, stand: 1, typ: 'tisch', tpl: 'tulpe', a: 0, b: 0, bauch: 0, anzahl: 6, dicke: 4, band: 15, hoehe: 184.5, breite: 118, rahmen: 212, ecken: 0, fenster: true, strebe: false, deckH: 140, oD: 148, oI: 94, oH: 5, oL: 0, uD: 148, uI: 94, uH: 5, uL: 0, vH: 'stift', vT: 'steck', mittig: true, lippe: 4, oForm: 'rund', uForm: 'rund', lForm: 'lang', lTeilung: 'gleich', lEinheit: 'grad', lVersetzt: false, lMass: 'breite', lGleich: true, lStegU: 6, lStegP: 4, lStegR: 17, lBreite: 6, lInnen: 8.5, lAussen: 21, lReihen: 1, lSteg: 4, lAnzahl: 12, lProFeld: 2, lGrad: 30, lDreh: 15, lPaket: 1, lPgrad: 10, lPmm: 9, birneD: 60, birneL: 112, kerben: 62, kordel: 1.5, rTief: 3, kBreit: .7, rForm: 'einfach', zwick: 25, hals: 1.2, kRand: 5, muster: 'kreuz', versatz: 50, zug: 100, spiel: .4, fassung: 41, kabel: 7, bett: '250x220', bettX: 250, bettY: 220, bettZ: 250 };
+export const START = { v: 2, stand: 1, typ: 'tisch', tpl: 'tulpe', a: 0, b: 0, bauch: 0, anzahl: 6, dicke: 4, band: 15, hoehe: 184.5, breite: 118, rahmen: 212, ecken: 0, fenster: true, strebe: false, deckH: 140, oD: 148, oI: 94, oH: 5, oL: 0, uD: 148, uI: 94, uH: 5, uL: 0, vH: 'stift', vT: 'steck', mittig: true, steck: 10, lippe: 4, sArt: 'korb', oForm: 'rund', uForm: 'rund', lForm: 'lang', lTeilung: 'gleich', lEinheit: 'grad', lVersetzt: false, lMass: 'breite', lGleich: true, lStegU: 6, lStegP: 4, lStegR: 17, lBreite: 6, lInnen: 8.5, lAussen: 21, lReihen: 1, lSteg: 4, lAnzahl: 12, lProFeld: 2, lGrad: 30, lDreh: 15, lPaket: 1, lPgrad: 10, lPmm: 9, birneD: 60, birneL: 112, kerben: 62, kordel: 1.5, rTief: 3, kBreit: .7, rForm: 'einfach', zwick: 25, hals: 1.2, kRand: 5, muster: 'kreuz', versatz: 50, zug: 100, spiel: .4, fassung: 41, kabel: 7, bett: '250x220', bettX: 250, bettY: 220, bettZ: 250 };
 Object.assign(START, garnStart, { nArt: 'skala', nVon: 'oben', gAn: false, gJe: 20, gStr: 5, gSL: 3, gH: 4, gT: .4, gSeite: 'oben', gRing: true, gRH: 5 });
 for (const a of G.ARTEN) for (const e of a.eigene || []) START[e[1]] ??= e[7];
 { const f = G.vorlage('tulpe', 0, 0); START.punkte = f.punkte; START.zu = f.zu; }
@@ -34,16 +36,21 @@ export const BETTEN = [['250x220', 'CORE One, 250 × 220 × 270', 270], ['300x30
 export const bettMass = s => s.bett === 'ohne' ? [Infinity, Infinity, Infinity] : s.bett === 'eigen' ? [s.bettX, s.bettY, s.bettZ] : [...s.bett.split('x').map(Number), BETTEN.find(b => b[0] === s.bett)[2]];
 export const BIRNEN = [['60x112', 'Standard A60 (60 × 112)'], ['45x84', 'Tropfen G45 (45 × 84)'], ['35x105', 'Kerze C35 (35 × 105)'], ['80x120', 'Globe G80 (80 × 120)'], ['95x140', 'Globe G95 (95 × 140)'], ['125x178', 'Globe G125 (125 × 178)'], ['eigen', 'Eigenes Maß']];
 const KONTUR = ['rund', 'eckig', 'stern'];
-export const WAHL = { oForm: KONTUR, uForm: KONTUR, lForm: G.LOCHFORMEN.map(x => x[0]), lTeilung: ['gleich', 'grad', 'feld'], lEinheit: ['grad', 'mm'], lMass: ['breite', 'steg'], nArt: ['skala', 'akt', 'aus'], nVon: ['oben', 'unten'], gSeite: ['oben', 'beide'], rForm: ['einfach', 'engpass', 'keil', 'klemm'] };
+export const WAHL = { oForm: KONTUR, uForm: KONTUR, lForm: G.LOCHFORMEN.map(x => x[0]), lTeilung: ['gleich', 'grad', 'feld'], lEinheit: ['grad', 'mm'], lMass: ['breite', 'steg'], nArt: ['skala', 'akt', 'aus'], nVon: ['oben', 'unten'], gSeite: ['oben', 'beide'], rForm: ['einfach', 'engpass', 'keil', 'klemm'], sArt: SOCKEL.map(x => x[0]) };
+// Farben der Bauteile: Schlüssel, Startwert. Welche es gibt, hängt von der Lampenart ab
+export const FARBEN = { fRippe: '#d8a466', fRing: '#80502f', fDeck: '#80502f', fFuss: '#d8a466', fRohr: '#d6b36a', fKabel: '#e9e4db' };
+export const FILAMENTE = [['#1f1f1f', 'Schwarz'], ['#f2f0ea', 'Weiß'], ['#8b8f93', 'Grau'], ['#b9bcc0', 'Silber'], ['#d8a466', 'Holz hell'], ['#80502f', 'Nussbaum'], ['#b8583a', 'Terrakotta'], ['#b3261e', 'Rot'], ['#e8b923', 'Gelb'], ['#3f6b4a', 'Grün'], ['#2f5d8c', 'Blau'], ['#d9a0a0', 'Rosa']];
+export const farbname = f => FILAMENTE.find(x => x[0] === f)?.[1] || f;
+Object.assign(START, FARBEN);
 export const VERB = [['steck', 'Nur stecken'], ['klemm', 'Klemmnoppen'], ['stift', 'Stift aus Filament 1,75 mm'], ['m3', 'Schraube M3']];
 
-export const EX = { format: 'stl', anordnung: 'einzeln', aus: {}, fuell: {}, waende: 4, schicht: .2, preisPLA: 15, preisPETG: 15, schrumpfPLA: 0, schrumpfPETG: 0, abstand: 5, probe: false, dxf: true, json: true, txt: true, csv: true, name: '' };
+export const EX = { format: 'stl', anordnung: 'einzeln', aus: {}, fuell: {}, waende: 4, schicht: .2, preisPLA: 15, preisPETG: 15, schrumpfPLA: 0, schrumpfPETG: 0, abstand: 5, probe: false, dxf: true, plan: true, json: true, txt: true, csv: true, name: '' };
 export const EXGRENZEN = { waende: [2, 8], schicht: [.05, .4], preisPLA: [0, 200], preisPETG: [0, 200], schrumpfPLA: [0, 3], schrumpfPETG: [0, 3], abstand: [2, 20] };
 export function exSaeubern(o) {
   const e = structuredClone(EX); if (!o || typeof o !== 'object') return e;
   for (const k in EXGRENZEN) if (Number.isFinite(o[k])) e[k] = Math.min(EXGRENZEN[k][1], Math.max(EXGRENZEN[k][0], o[k])); e.waende = Math.round(e.waende);
   if (['stl', '3mf'].includes(o.format)) e.format = o.format; if (['einzeln', 'platten'].includes(o.anordnung)) e.anordnung = o.anordnung;
-  for (const k of ['probe', 'dxf', 'json', 'txt', 'csv']) if (typeof o[k] === 'boolean') e[k] = o[k];
+  for (const k of ['probe', 'dxf', 'plan', 'json', 'txt', 'csv']) if (typeof o[k] === 'boolean') e[k] = o[k];
   for (const [k, x] of Object.entries(o.aus || {})) if (/^\w{1,20}$/.test(k) && x === true) e.aus[k] = true;
   for (const [k, x] of Object.entries(o.fuell || {})) if (/^\w{1,20}$/.test(k) && Number.isFinite(x)) e.fuell[k] = Math.min(100, Math.max(5, Math.round(x)));
   if (typeof o.name === 'string') e.name = dateiname(o.name).slice(0, 50); return e;
@@ -65,7 +72,7 @@ export const neuerStand = id => { const s = structuredClone(START); s.ex = struc
 export function saeubern(o) {                                // geladene Daten nie ungeprüft übernehmen
   const s = structuredClone(START); s.ex = exSaeubern(o?.ex); if (!o || typeof o !== 'object') return s;
   if (G.ARTEN.some(a => a.id === o.typ)) s.typ = o.typ; Object.assign(s, G.art(s).start);
-  for (const [, k, , , , st] of REGLER) if (k !== 'a' && k !== 'b' && Number.isFinite(o[k])) { const [a, b] = grenze(k, s); s[k] = Math.min(b, Math.max(a, o[k])); if (st === 1 && ['anzahl', 'kerben', 'staebe', 'lReihen', 'lAnzahl', 'lProFeld', 'lPaket', 'gJe', 'gStr'].includes(k)) s[k] = Math.round(s[k]); }
+  for (const [, k, , , , st] of REGLER) if (k !== 'a' && k !== 'b' && Number.isFinite(o[k])) { const [a, b] = grenze(k, s); s[k] = Math.min(b, Math.max(a, o[k])); if (st === 1 && ['anzahl', 'kerben', 'staebe', 'sEcken', 'sBeine', 'lReihen', 'lAnzahl', 'lProFeld', 'lPaket', 'gJe', 'gStr'].includes(k)) s[k] = Math.round(s[k]); }
   if (o.merk && typeof o.merk === 'object') { s.merk = {}; for (const g of new Set(G.ARTEN.map(a => a.gruppe))) if (o.merk[g]) { s.merk[g] = {}; for (const k of MASSE) if (Number.isFinite(o.merk[g][k])) s.merk[g][k] = o.merk[g][k]; } }
   if (!Number.isFinite(o.rTief)) s.rTief = +(s.kordel + (Number.isFinite(o.kTief) ? Math.min(3, Math.max(.3, o.kTief)) : 1.1)).toFixed(1);       // Stände vor V14
   if (!Number.isFinite(o.rahmen)) s.rahmen = Math.round(s.hoehe + 27.5);          // Stände vor V6
@@ -75,6 +82,7 @@ export function saeubern(o) {                                // geladene Daten n
   if (o.tpl === 'eigen' || G.VORLAGEN.some(v => v.id === o.tpl)) s.tpl = o.tpl;
   if (o.ringform === 'eckig') s.oForm = s.uForm = 'eckig';
   for (const k in WAHL) if (WAHL[k].includes(o[k])) s[k] = o[k]; s.lVersetzt = o.lVersetzt === true; s.lGleich = o.lGleich !== false;
+  for (const k in FARBEN) if (/^#[0-9a-f]{6}$/i.test(o[k])) s[k] = o[k].toLowerCase();
   const vb = (x, alt) => VERB.some(q => q[0] === x) ? x : alt; s.vH = vb(o.vH, 'schraubH' in o || !('vH' in o) ? (o.schraubH === false ? 'steck' : 'm3') : START.vH); s.vT = vb(o.vT, o.schraubT === true ? 'm3' : 'steck'); s.mittig = typeof o.mittig === 'boolean' ? o.mittig : G.verbindung(s) !== 'm3' && !s.oL && !s.uL;      // Stände vor V20
   if (['kreuz', 'parallel', 'versetzt'].includes(o.muster)) s.muster = o.muster;
   garnSaeubern(s, o); if (!o.wGarn) { s.wRapport = START.wRapport; s.wStart = 0; } s.gAn = o.gAn === true; s.gRing = o.gRing !== false;
@@ -114,7 +122,7 @@ export function setzeHoehe(s, h) { const k = hoehenRegler(s); if (k) setze(s, k,
 export function skaliere(s, f) {                             // alles außer Birne, Fassung und Passungen
   const g = gesamt(s), ab = s.rahmen - s.hoehe;
   for (const k of ['oD', 'uD', 'oI', 'uI', 'band', 'lAussen', 'lInnen', 'dicke', 'kerben', 'deckH', 'mastL', 'fussD']) if (k in s && (k !== 'deckH' || hoehenRegler(s) === 'deckH')) setze(s, k, s[k] * f);
-  for (const q of ['o', 'u']) s[q + 'I'] = Math.min(s[q + 'I'], s[q + 'D'] - 42);
+  for (const q of ['o', 'u']) s[q + 'I'] = Math.min(s[q + 'I'], s[q + 'D'] - 4 * s.steck - 2);
   setze(s, 'rahmen', s.rahmen * f); setze(s, 'hoehe', s.rahmen - ab); setzeDurchmesser(s, g.d * f); einmitten(s);
 }
 export function vorlageAnwenden(s) { if (s.tpl === 'eigen') return; const f = G.vorlage(s.tpl, s.a, s.b, s.bauch); s.punkte = f.punkte; s.zu = f.zu; einmitten(s); }

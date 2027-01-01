@@ -1,6 +1,7 @@
 import * as G from './geo.js';
 import { stabil } from './fem.js';
-import { einmitten, VERB, REGLER, START, WAHL, BETTEN, BIRNEN, EX, EXGRENZEN, bettMass, dateiname, exSaeubern, grenze, setze, artWechseln, saeubern, gesamt, setzeDurchmesser, setzeSchirm, setzeHoehe, hoehenRegler, skaliere, vorlageAnwenden } from './werte.js';
+import { zeichnung } from './plan.js';
+import { SOCKEL, FARBEN, FILAMENTE, farbname, einmitten, VERB, REGLER, START, WAHL, BETTEN, BIRNEN, EX, EXGRENZEN, bettMass, dateiname, exSaeubern, grenze, setze, artWechseln, saeubern, gesamt, setzeDurchmesser, setzeSchirm, setzeHoehe, hoehenRegler, skaliere, vorlageAnwenden } from './werte.js';
 import { gramm, grenzen, vereint, platten, plattenNetz, dreimf } from './export.js';
 import { assistent, vorlagenBild, zuGross, einpassen as aufsBett } from './assistent.js';
 import { birnenPfad } from './bild.js';
@@ -8,7 +9,7 @@ import { GARNE, STAND, LAUF, GRAMM, DICKE, garn as garnWahl, garnName, farbband,
 const $ = i => document.getElementById(i), de = (x, n = 0) => x.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n });
 
 let zug = null, box = [-60, -10, 300, 380];
-for (const [v, n] of G.LOCHFORMEN) $('lForm').add(new Option(n, v));
+for (const [v, n] of SOCKEL) $('sArt').add(new Option(n, v)); for (const [v, n] of G.LOCHFORMEN) $('lForm').add(new Option(n, v));
 for (const [v, n] of BETTEN) $('bett').add(new Option(n, v)); for (const [v, n] of BIRNEN) $('birne').add(new Option(n, v));
 let S = saeubern(null), erg = null, wahl = -1, werk = 'punkte', strich = null, raster = false, bereit = false;
 
@@ -33,14 +34,15 @@ addEventListener('keydown', e => {
 });
 
 // ---------- Regler ----------
+const kordelTief = () => { S.rTief = Math.max(S.rTief, +(S.kordel + .3).toFixed(1)); };
 for (const [g, k, name, a, b, st, eh] of REGLER) {
   const d = document.createElement('div'); d.className = 'r'; d.id = 'z-' + k;
   d.innerHTML = `<label for="n-${k}"><b style="font-weight:500">${name}</b> <span>${eh}</span></label><input type="number" id="n-${k}" min="${a}" max="${b}" step="${st}"><input type="range" id="s-${k}" min="${a}" max="${b}" step="${st}" aria-label="${name || k}">`;
   $('r-' + g).append(d);
   const stelle = (x, fertig) => { const s = $('s-' + k); if (!Number.isFinite(x)) return; const alt = S[k]; S[k] = Math.min(+s.max, Math.max(+s.min, x)); if (k === 'hoehe') setze(S, 'rahmen', S.rahmen + S[k] - alt);   // Rahmen wächst mit, eigener Regler bleibt
-    if (k === 'kordel') S.rTief = Math.max(S.rTief, +(S.kordel + .3).toFixed(1));      // dickere Kordel braucht mindestens so tiefe Rillen
+    if (k === 'kordel') kordelTief();      // dickerer Faden braucht mindestens so tiefe Rillen
     if (k[0] === 'w') { S[k] = +S[k]; zeigeWerte(k); raumGarn?.(); if (fertig) merken(); return; }
-    if (/^[ou][DI]$/.test(k)) { const q = k[0]; S[q + 'I'] = Math.min(S[q + 'I'], S[q + 'D'] - 42); } if (['a', 'b', 'bauch'].includes(k)) ausVorlage(); zeigeWerte(k); neu(); if (fertig) merken(); };
+    if (/^[ou][DI]$/.test(k)) { const q = k[0]; S[q + 'I'] = Math.min(S[q + 'I'], S[q + 'D'] - 4 * S.steck - 2); } if (k === 'steck') for (const q of ['o', 'u']) S[q + 'I'] = Math.min(S[q + 'I'], S[q + 'D'] - 4 * S.steck - 2); if (['a', 'b', 'bauch'].includes(k)) ausVorlage(); zeigeWerte(k); neu(); if (fertig) merken(); };
   $('s-' + k).oninput = e => stelle(e.target.valueAsNumber); $('s-' + k).onchange = merken;
   $('n-' + k).onchange = e => { stelle(e.target.valueAsNumber, true); zeigeWerte(); };
 }
@@ -69,7 +71,7 @@ try { const o = JSON.parse(localStorage.getItem('rippen-rubriken')); if (Array.i
 for (const d of RUB) d.addEventListener('toggle', () => { try { localStorage.setItem('rippen-rubriken', JSON.stringify(RUB.filter(x => x.open).map(x => x.id))); } catch {} $('alle').textContent = RUB.some(x => x.open) ? 'Alle zuklappen' : 'Alle aufklappen'; });
 $('alle').onclick = () => { const auf = !RUB.some(x => x.open); for (const d of RUB) d.open = auf; };
 function kopfzeilen() {
-  const A = G.art(S), g = gesamt(S), t = { art: A.name, form: G.VORLAGEN.find(v => v.id === S.tpl)?.name || 'Eigene Form', groesse: `Ø ${de(g.d)} × ${de(g.h)} mm`, rippe: `${S.anzahl} × ${de(S.dicke, 1)} mm`, o: `Ø ${de(S.oD)}, ${de(S.oH, 1)} dick`, u: A.haengt ? `Ø ${de(S.uD)}, ${de(S.uH, 1)} dick` : `Ø ${de(S.uD)}${A.regler.includes('deckH') ? `, ${de(S.deckH)} hoch` : ''}`, mast: 'mastL' in S ? `Ø ${de(S.mastD)} × ${de(S.mastL)} mm` : '', luft: $('lForm').selectedOptions[0]?.text || '', birne: `Ø ${de(S.birneD)} × ${de(S.birneL)} mm`, faden: `${S.kerben} Rillen, ${de(S.rTief, 1)} mm tief`, pass: VERB.find(v => v[0] === G.verbindung(S))[1], nr: S.gAn ? [S.gJe && `Zahl ${S.gJe}`, S.gStr && `Strich ${S.gStr}`].filter(Boolean).join(', ') || 'leer' : S.gRing ? 'nur Rippennummern' : 'aus', wolle: `Kauni ${garnWahl(S).id}`, druck: S.bett === 'ohne' ? 'ohne Begrenzung' : bettMass(S).slice(0, 2).join(' × ') };
+  const A = G.art(S), g = gesamt(S), t = { art: A.name, form: G.VORLAGEN.find(v => v.id === S.tpl)?.name || 'Eigene Form', groesse: `Ø ${de(g.d)} × ${de(g.h)} mm`, rippe: `${S.anzahl} × ${de(S.dicke, 1)} mm`, o: `Ø ${de(S.oD)}, ${de(S.oH, 1)} dick`, u: A.haengt ? `Ø ${de(S.uD)}, ${de(S.uH, 1)} dick` : `Ø ${de(S.uD)}${A.regler.includes('deckH') ? `, ${de(S.deckH)} hoch` : ''}`, mast: 'mastL' in S ? `Ø ${de(S.mastD)} × ${de(S.mastL)} mm` : '', luft: $('lForm').selectedOptions[0]?.text || '', birne: `Ø ${de(S.birneD)} × ${de(S.birneL)} mm`, faden: `${S.kerben} Rillen, ${de(S.rTief, 1)} mm tief`, pass: VERB.find(v => v[0] === G.verbindung(S))[1], nr: S.gAn ? [S.gJe && `Zahl ${S.gJe}`, S.gStr && `Strich ${S.gStr}`].filter(Boolean).join(', ') || 'leer' : S.gRing ? 'nur Rippennummern' : 'aus', farbe: `Rippen ${farbname(S.fRippe)}`, wolle: `Kauni ${garnWahl(S).id}, ${de(S.kordel, 1)} mm`, druck: S.bett === 'ohne' ? 'ohne Begrenzung' : bettMass(S).slice(0, 2).join(' × ') };
   for (const k in t) $('k-' + k).textContent = t[k];
 }
 function zeigeWerte(ohne) {
@@ -81,9 +83,9 @@ function zeigeWerte(ohne) {
   $('z-bauch').style.display = v ? '' : 'none'; $('r-versatz').hidden = S.muster !== 'versetzt';
   for (const [, k] of REGLER) { $('s-' + k).value = S[k]; if (!(k === ohne && document.activeElement === $('n-' + k))) $('n-' + k).value = +(+S[k]).toFixed(2); }
   const A = G.art(S); for (const [, k] of REGLER) if (k !== 'a' && k !== 'b') { const [a, b] = grenze(k, S); for (const i of ['s-', 'n-']) { $(i + k).min = a; $(i + k).max = b; } }
-  for (const k of BESONDERS) $('z-' + k).style.display = A.regler.includes(k) ? '' : 'none'; $('rub-mast').hidden = !A.abschnitt; if (A.abschnitt) $('h-mast').textContent = A.abschnitt;
+  for (const k of BESONDERS) $('z-' + k).style.display = A.regler.includes(k) && !A.verborgen?.(S).includes(k) ? '' : 'none'; for (const [k, t] of Object.entries(A.titel?.(S) || {})) $('z-' + k).querySelector('b').textContent = t; $('z-sArt').hidden = !A.sockelwahl; $('rub-mast').hidden = !A.abschnitt; if (A.abschnitt) $('h-mast').textContent = A.abschnitt;
   $('h-o').textContent = A.namen.oben; $('h-u').textContent = A.namen.unten;
-  for (const k in WAHL) if ($(k)) $(k).value = S[k]; $('lVersetzt').checked = S.lVersetzt; $('lGleich').checked = S.lGleich; $('verb').value = G.verbindung(S); $('mittig').checked = S.mittig; $('verb-info').textContent = VERBTEXT[G.verbindung(S)]; for (const k of ['hoehe', 'oL', 'uL']) $('z-' + k).hidden = S.mittig; $('z-zwick').hidden = S.rForm === 'einfach'; $('z-hals').hidden = S.rForm !== 'engpass'; rilleZeigen(); $('z-uForm').hidden = !A.regler.includes('uForm'); $('h-l').textContent = 'Lüftung: ' + A.namen.deck; $('lueft').hidden = S.lForm === 'keine';
+  for (const k in WAHL) if ($(k)) $(k).value = S[k]; $('lVersetzt').checked = S.lVersetzt; $('lGleich').checked = S.lGleich; $('verb').value = G.verbindung(S); $('mittig').checked = S.mittig; $('verb-info').textContent = VERBTEXT[G.verbindung(S)]; for (const k of ['hoehe', 'oL', 'uL', 'rahmen']) $('z-' + k).hidden = S.mittig; $('z-zwick').hidden = S.rForm === 'einfach'; $('z-hals').hidden = S.rForm !== 'engpass'; rilleZeigen(); $('z-uForm').hidden = !A.regler.includes('uForm'); $('h-l').textContent = 'Lüftung: ' + A.namen.deck; $('lueft').hidden = S.lForm === 'keine';
   const feld = S.lTeilung === 'feld', pk = S.lPaket > 1; const stg = S.lMass === 'steg', gl = stg && S.lGleich; for (const [k, da] of [['lBreite', !stg], ['lGleich', stg], ['lStegU', stg], ['lStegP', stg && !gl && pk], ['lStegR', stg && !gl && feld], ['lSteg', S.lReihen > 1 && !gl], ['lVersetzt', S.lReihen > 1], ['lAnzahl', !feld], ['lProFeld', feld], ['lGrad', S.lTeilung === 'grad' || (feld && S.lProFeld > 1 && !stg)], ['lDreh', !(feld && stg)], ['lEinheit', pk && !stg], ['lPgrad', pk && !stg && S.lEinheit === 'grad'], ['lPmm', pk && !stg && S.lEinheit === 'mm']]) $('z-' + k).hidden = !da;
   $('n-lStegU').labels[0].querySelector('b').textContent = gl ? 'Steg' : pk ? 'Steg zwischen Paketen' : 'Steg zwischen Löchern'; $('n-lAnzahl').labels[0].querySelector('b').textContent = pk ? 'Anzahl Pakete' : 'Anzahl Löcher'; $('n-lProFeld').labels[0].querySelector('b').textContent = pk ? 'Pakete je Rippenfeld' : 'Löcher je Rippenfeld';
   for (const b of $('typ').children) b.setAttribute('aria-pressed', b.dataset.typ === S.typ);
@@ -93,7 +95,20 @@ function zeigeWerte(ohne) {
   for (const b of $('vorlagen').children) b.setAttribute('aria-pressed', b.dataset.t === S.tpl);
   for (const k of ['gAn', 'gRing']) $(k).checked = S[k]; $('w-nr').value = S.nArt; for (const [k, da] of [['gJe', S.gAn], ['gStr', S.gAn], ['gSL', S.gAn && S.gStr > 0], ['gH', S.gAn && S.gJe > 0], ['gT', S.gAn || S.gRing], ['gRH', S.gRing], ['gSeite', S.gAn]]) $('z-' + k).hidden = !da;
   for (const b of document.querySelectorAll('.sprung button')) b.setAttribute('aria-pressed', S[b.dataset.k] === +b.dataset.sprung);
-  garnZeigen(); kopfzeilen();
+  $('wDick').value = S.kordel; for (const b of $('wDicken').children) b.setAttribute('aria-pressed', S.kordel === +b.dataset.sprung); $('wDickInfo').textContent = `Gilt auch für die Rillen. Kauni 8/2 hat etwa ${de(DICKE)} mm (geschätzt), am Faden nachmessen.`;
+  farbenZeigen(); garnZeigen(); kopfzeilen();
+}
+const dickeSetzen = x => { if (!Number.isFinite(x)) return; S.kordel = Math.min(5, Math.max(.6, x)); kordelTief(); zeigeWerte(); neu(); merken(); };
+$('wDick').onchange = e => { dickeSetzen(e.target.valueAsNumber); zeigeWerte(); };
+for (const w of [.8, 1, 1.2, 1.5, 2, 2.5, 3]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.sprung = w; b.textContent = de(w, w % 1 ? 1 : 0); b.onclick = () => dickeSetzen(w); $('wDicken').append(b); }
+// Farben der Bauteile
+const farbTeile = () => { const A = G.art(S); return [['fRippe', 'Rippen'], ['fRing', A.haengt ? A.namen.unten : A.namen.oben], ['fDeck', A.haengt ? A.namen.oben : A.namen.unten], ...(A.abschnitt ? [['fFuss', 'Fuß'], ['fRohr', 'Rohr']] : []), ['fKabel', A.haengt ? 'Fassung und Kabel' : 'Fassung']]; };
+const TEILFARBE = { rippe: 'fRippe', ring: 'fRing', sockel: 'fDeck', buegel: 'fDeck', fuss: 'fFuss' };
+let raumFarben = null;
+function farbeSetzen(k, f, fertig = true) { S[k] = f.toLowerCase(); farbenZeigen(); kopfzeilen(); raumFarben?.(); zeichne(); planBald(); if (fertig) merken(); }
+function farbenZeigen() {
+  const l = farbTeile(), sig = l.join(), box = $('farben'); if (box.dataset.sig !== sig) { box.dataset.sig = sig; box.replaceChildren(...l.map(([k, n]) => { const d = document.createElement('div'); d.className = 'farbe'; d.innerHTML = `<label for="c-${k}">${n}</label><input type="color" id="c-${k}" title="Eigene Farbe"><div class="muster" role="group" aria-label="Farbe ${n}">${FILAMENTE.map(([f, t]) => `<button type="button" data-farbe="${f}" title="${t}" aria-label="${t}" style="background:${f}"></button>`).join('')}</div>`; const i = d.querySelector('input'); i.oninput = () => farbeSetzen(k, i.value, false); i.onchange = () => farbeSetzen(k, i.value); for (const b of d.querySelectorAll('button')) b.onclick = () => farbeSetzen(k, b.dataset.farbe); return d; })); }
+  for (const [k] of l) { const i = $('c-' + k); i.value = S[k]; for (const b of i.parentNode.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.farbe === S[k]); }
 }
 for (const k of ['gJe', 'gStr']) {             // gängige Sprünge zum Antippen, das Zahlenfeld nimmt jeden anderen Wert
   const d = document.createElement('div'); d.className = 'sprung'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', REGLER.find(r => r[1] === k)[2]);
@@ -128,20 +143,20 @@ for (const v of G.VORLAGEN) {
 }
 
 // ---------- Fenster: Breite ziehen, ein- und ausblenden ----------
-const F = { z: 50, e: 330, aus: [] }; try { const o = JSON.parse(localStorage.getItem('rippen-fenster')); if (Number.isFinite(o?.z)) F.z = o.z; if (Number.isFinite(o?.e)) F.e = o.e; if (Array.isArray(o?.aus)) F.aus = o.aus.filter(x => 'zre'.includes(x)).slice(0, 2); } catch {}
+const F = { z: 50, e: 330, p: 54, aus: [] }; try { const o = JSON.parse(localStorage.getItem('rippen-fenster')); if (Number.isFinite(o?.z)) F.z = o.z; if (Number.isFinite(o?.e)) F.e = o.e; if (Number.isFinite(o?.p)) F.p = o.p; if (Array.isArray(o?.aus)) F.aus = o.aus.filter(x => 'zre'.includes(x)).slice(0, 2); } catch {}
 const haupt = document.querySelector('main');
 function fensterSetzen(merke = true) {
-  F.z = Math.min(85, Math.max(15, F.z)); F.e = Math.min(Math.max(280, innerWidth * .6), Math.max(260, F.e)); haupt.style.setProperty('--b-z', F.z); haupt.style.setProperty('--b-e', F.e + 'px');
+  F.z = Math.min(85, Math.max(15, F.z)); F.p = Math.min(85, Math.max(20, F.p)); haupt.style.setProperty('--b-p', F.p); F.e = Math.min(Math.max(280, innerWidth * .6), Math.max(260, F.e)); haupt.style.setProperty('--b-z', F.z); haupt.style.setProperty('--b-e', F.e + 'px');
   for (const b of document.querySelectorAll('[data-fe]')) { const aus = F.aus.includes(b.dataset.fe); haupt.classList.toggle('ohne-' + b.dataset.fe, aus); b.setAttribute('aria-pressed', !aus); b.title = aus ? 'Einblenden' : 'Ausblenden'; }
   if (merke) try { localStorage.setItem('rippen-fenster', JSON.stringify(F)); } catch {}
 }
 for (const b of document.querySelectorAll('[data-fe]')) b.onclick = () => { const k = b.dataset.fe; if (F.aus.includes(k)) F.aus = F.aus.filter(x => x !== k); else if (F.aus.length < 2) F.aus.push(k); fensterSetzen(); };      // eins bleibt immer sichtbar
-for (const [id, k, std] of [['t-z', 'z', 50], ['t-e', 'e', 330]]) {
-  const t = $(id), quer = () => k === 'e' || matchMedia('(min-width:1180px)').matches, auf = e => { if (k === 'e') F.e = haupt.getBoundingClientRect().right - e.clientX - 4; else { const r = $('sicht').getBoundingClientRect(); F.z = (quer() ? (e.clientX - r.left - 4) / r.width : (e.clientY - r.top - 4) / r.height) * 100; } fensterSetzen(false); };
+for (const [id, k, std] of [['t-z', 'z', 50], ['t-e', 'e', 330], ['t-p', 'p', 54]]) {
+  const t = $(id), quer = () => k === 'e' || matchMedia('(min-width:1180px)').matches, auf = e => { if (k === 'e') F.e = haupt.getBoundingClientRect().right - e.clientX - 4; else if (k === 'p') { const r = $('editor').getBoundingClientRect(); F.p = (e.clientY - r.top - 4) / r.height * 100; } else { const r = $('sicht').getBoundingClientRect(); F.z = (quer() ? (e.clientX - r.left - 4) / r.width : (e.clientY - r.top - 4) / r.height) * 100; } fensterSetzen(false); };
   t.onpointerdown = e => { if (e.button) return; e.preventDefault(); t.setPointerCapture(e.pointerId); t.classList.add('zieht'); document.body.classList.add('zieht-gerade'); t.onpointermove = auf; };
   t.onlostpointercapture = () => { t.onpointermove = null; t.classList.remove('zieht'); document.body.classList.remove('zieht-gerade'); fensterSetzen(); };
   t.ondblclick = () => { F[k] = std; fensterSetzen(); };
-  t.onkeydown = e => { const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (!d) return; e.preventDefault(); if (k === 'e') F.e -= d * 20; else F.z += d * 3; fensterSetzen(); };
+  t.onkeydown = e => { const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (!d) return; e.preventDefault(); if (k === 'e') F.e -= d * 20; else F[k] += d * 3; fensterSetzen(); };
 }
 addEventListener('resize', () => fensterSetzen(false)); fensterSetzen(false);
 
@@ -152,6 +167,7 @@ function werkzeug(w) { werk = w; strich = null; wahl = -1; for (const b of docum
 for (const b of document.querySelectorAll('[data-w]')) b.onclick = () => werkzeug(b.dataset.w);
 $('raster').onclick = () => { raster = !raster; $('raster').setAttribute('aria-pressed', raster); zeichne(); };
 
+const kontrast = f => { const [r, g, b] = [1, 3, 5].map(i => parseInt(f.slice(i, i + 2), 16) / 255); return .3 * r + .59 * g + .11 * b > .42 ? '#3a2212' : '#f0d9b0'; };      // Gravur auf heller und dunkler Farbe lesbar
 const pfad = p => 'M' + p.map(q => q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2)).join('L') + 'Z';
 let px = 1;
 function zeichne() {
@@ -163,17 +179,18 @@ function zeichne() {
   }
   const [, y0, bw, bh] = box;
   svg.setAttribute('viewBox', `${box[0]} ${-(y0 + bh)} ${bw} ${bh}`);
+  $('e-oben').style.setProperty('--holz', S.fRippe); $('e-oben').style.setProperty('--nuss', S.fDeck);
   let g = ''; const x1 = box[0] + bw, y1 = y0 + bh, st = 'vector-effect="non-scaling-stroke"', r = 10;
   for (let x = Math.ceil(box[0] / r) * r; x < x1; x += r) g += `<path d="M${x} ${-y1}V${-y0}" stroke="var(--linie)" stroke-width="${x % 50 ? .4 : 1}" ${st}/>`;
   for (let y = Math.ceil(y0 / r) * r; y < y1; y += r) g += `<path d="M${box[0]} ${-y}H${x1}" stroke="var(--linie)" stroke-width="${y % 50 ? .4 : 1}" ${st}/>`;
   // Umgebung: Sockel, Birne, Ring
   const hg = A.haengt, ko = hg ? null : A.koerper(S), so = hg ? [] : [[0, D0], [H.u.ra + 1, D0], [H.u.ra + 2, D0 - 1], ...ko, [0, ko.at(-1)[1]]], sp = hg ? [] : [...so.slice(0, -1), ...so.slice(0, -1).map(p => [-p[0], p[1]]).reverse()];
   const quer = (h, voll) => (voll ? [[-h.ra, h.ra * 2]] : [[h.ri, h.ra - h.ri], [-h.ra, h.ra - h.ri]]).map(([x, b]) => `<rect x="${x}" y="${-h.z - h.d / 2}" width="${b}" height="${h.d}"/>`).join('');
-  g += `<g fill="var(--nuss)" opacity=".28">${quer(H.o, hg)}${hg ? quer(H.u) + `<rect x="-3" y="${-y1}" width="6" height="${Math.max(0, y1 - rm - H.o.d / 2)}"/>` : `<path d="${pfad(sp)}"/>`}</g>`;
+  g += `<g fill="var(--nuss)" stroke="#4a2f1c" stroke-width=".8" opacity=".3">${quer(H.o, hg)}${hg ? quer(H.u) + `<rect x="-3" y="${-y1}" width="6" height="${Math.max(0, y1 - rm - H.o.d / 2)}"/>` : `<path d="${(A.bild?.(S) || [sp]).map(pfad).join('')}"/>`}</g>`;
   g += `<g fill="none" stroke="var(--leise)" stroke-width="1.2" stroke-dasharray="4 4"><path ${st} d="M0 ${-y1}V${-y0}"/><path ${st} transform="translate(0 ${hg ? -rm - 2.5 : -D0}) scale(1 ${hg ? -1 : 1})" d="${birnenPfad(S.birneD, S.birneL)}"/></g>`;
   if (erg) {
-    g += `<path data-flaeche d="${erg.polys.map(pfad).join('')}" fill="var(--holz)" fill-rule="evenodd" stroke="var(--nuss)" stroke-width="1.2" ${st} opacity="${strich ? .25 : 1}" style="cursor:move"/>`;
-    if (erg.nummern) g += `<path d="${erg.nummern.oben.map(l => 'M' + l.map(q => q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2)).join('L')).join('')}" fill="none" stroke="var(--nuss)" stroke-width="${G.strichbreite(S)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+    g += `<path data-flaeche d="${erg.polys.map(pfad).join('')}" fill="var(--holz)" fill-rule="evenodd" stroke="#4a2f1c" stroke-width="1.2" ${st} opacity="${strich ? .25 : 1}" style="cursor:move"/>`;
+    if (erg.nummern) g += `<path d="${erg.nummern.oben.map(l => 'M' + l.map(q => q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2)).join('L')).join('')}" fill="none" stroke="${kontrast(S.fRippe)}" stroke-width="${G.strichbreite(S)}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
     if (!strich) erg.K.F?.forEach((p, i) => { if (erg.K.schlupf[i] && !haelt(S)) g += `<circle cx="${p[0]}" cy="${-p[1]}" r="${4 * px}" fill="none" stroke="var(--rot)" stroke-width="2" ${st}/>`; });
   }
   if (erg?.stab && erg.stab.faktor < 2 && erg.stab.art === 'biegung' && !strich) g += `<circle cx="${erg.stab.ort[0]}" cy="${-erg.stab.ort[1]}" r="${11 * px}" fill="var(--rot)" opacity=".55"><title>Schwächste Stelle</title></circle>`;
@@ -285,14 +302,14 @@ function rechne() {
   if (!bereit) { zeichne(); return; }
   einmitten(S); try { erg = G.rippe(S); } catch (e) { console.error(e); $('hinweis').textContent = 'Aus dieser Kontur entsteht kein Körper. Mit „Rückgängig“ zurück.'; return; }
   zeichne(); pruefe(); raumNeu?.();
-  clearTimeout(rechne.t); rechne.t = setTimeout(umfeldBauen, 160); clearTimeout(rechne.s); rechne.s = setTimeout(stabilRechnen, 320);
+  clearTimeout(rechne.t); rechne.t = setTimeout(umfeldBauen, 160); clearTimeout(rechne.s); rechne.s = setTimeout(stabilRechnen, 320); planBald();
 }
-const sch = () => [S.typ, S.anzahl, S.dicke, S.spiel, S.staebe, S.fassung, S.kabel, S.deckH, S.hoehe, S.oL, S.uL, S.gRing, S.gRH, S.gT, ...G.ARTEN.flatMap(a => (a.eigene || []).map(e => S[e[1]])), S.oD, S.oI, S.oH, S.uD, S.uI, S.uH, S.oForm, S.uForm, S.vH, S.vT, ...Object.keys(S).filter(k => /^l[A-Z]/.test(k)).map(k => S[k])].join();
-function umfeldBauen() { const k = sch(); if (k === umfeld) return; teile = { ring: G.ring(S), liste: G.art(S).teile(S).map(x => { const mesh = x.netz(), [a, b] = grenzen(mesh); return { ...x, mesh, hoch: b[2] - a[2], breit: Math.max(b[0] - a[0], b[1] - a[1]) }; }), typ: S.typ, loch: G.lochbild(S), deckNr: G.deckNummern(S) }; zeigeLochbild(); umfeld = k; pruefe(); raumUmfeld?.(); }
+const sch = () => [S.typ, S.anzahl, S.dicke, S.spiel, S.staebe, S.fassung, S.kabel, S.deckH, S.hoehe, S.oL, S.uL, S.gRing, S.gRH, S.gT, ...G.ARTEN.flatMap(a => (a.eigene || []).map(e => S[e[1]])), S.oD, S.oI, S.oH, S.uD, S.uI, S.uH, S.oForm, S.uForm, S.vH, S.vT, S.steck, S.sArt, S.band, S.lippe, ...Object.keys(S).filter(k => /^l[A-Z]/.test(k)).map(k => S[k])].join();
+function umfeldBauen() { const k = sch(); if (k === umfeld) return; teile = { ring: G.ring(S), liste: G.art(S).teile(S).map(x => { const mesh = x.netz(), [a, b] = grenzen(mesh); return { ...x, mesh, hoch: b[2] - a[2], breit: Math.max(b[0] - a[0], b[1] - a[1]) }; }), typ: S.typ, loch: G.lochbild(S), deckNr: G.deckNummern(S) }; zeigeLochbild(); umfeld = k; pruefe(); raumUmfeld?.(); planBald(); }
 function zeigeLochbild() {
   const l = teile.loch, r = l.ra + 4, sv = $('draufsicht'); sv.setAttribute('viewBox', `${-r} ${-r} ${2 * r} ${2 * r}`);
-  sv.innerHTML = `<path d="${l.polys.map(p => 'M' + p.map(q => q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2)).join('L') + 'Z').join('')}" fill="var(--nuss)" fill-rule="evenodd"/>`;
-  const n = G.haengt(S) ? teile.liste[0]?.mesh.nummern : teile.deckNr; if (n?.striche.length) sv.innerHTML += `<path d="${n.striche.map(z => 'M' + z.map(q => q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2)).join('L')).join('')}" fill="none" stroke="#f3d9a4" stroke-width="${G.strichbreite(S, S.gRH)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  sv.innerHTML = `<path d="${l.polys.map(p => 'M' + p.map(q => q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2)).join('L') + 'Z').join('')}" fill="${S.fDeck}" fill-rule="evenodd"/>`;
+  const n = G.haengt(S) ? teile.liste[0]?.mesh.nummern : teile.deckNr; if (n?.striche.length) sv.innerHTML += `<path d="${n.striche.map(z => 'M' + z.map(q => q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2)).join('L')).join('')}" fill="none" stroke="${kontrast(S.fDeck)}" stroke-width="${G.strichbreite(S, S.gRH)}" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 function pruefe() {
   const K = erg.K, A = G.art(S), hg = A.haengt, H = G.halter(S), x = Math.max(...erg.umriss.map(p => p[0])), sze = A.szene(S), z0 = Math.min(hg ? H.u.v : sze.boden, ...erg.umriss.map(p => p[1])), z1 = Math.max(...erg.umriss.map(p => p[1]), H.o.z + S.oH / 2), bett = bettMass(S), [bx, by, bz] = bett, of = hg ? H.u : H.o;
@@ -301,7 +318,7 @@ function pruefe() {
   for (const q of liste) { const m = gramm(q.mesh, q.mat, X.waende, fuellung(q)); g[q.mat] += m; massen.push([m, q.sz]); } for (const q of A.zukauf?.(S) || []) massen.push([q.g, q.sz]);
   const gewicht = massen.reduce((a, q) => a + q[0], 0), sz = massen.reduce((a, q) => a + q[0] * q[1], 0) / gewicht - z0, kipp = A.fuss ? Math.atan(A.fuss(S) / sz) * 180 / Math.PI : 90, eur = (m, mat) => `ca. ${de(m)} g, ${de(m * X['preis' + mat] / 1000, 2)} €`;
   $('werte').innerHTML = [['Lampe Ø × Höhe', `${de(2 * x)} × ${de(z1 - z0)} mm`], ['PLA', eur(g.PLA, 'PLA')], ['PETG', eur(g.PETG, 'PETG')], ...(A.werte?.(S, de) || []), ['Kordel', `ca. ${de(K.laenge)} m, ${de(gF)} g`], ['Wolle', `${Math.ceil(K.laenge / LAUF)} Knäuel, ${de(Math.ceil(K.laenge / LAUF) * garnWahl(S).preis, 2)} €`], ['Rillen, Abstand', `${K.n}, ${de(K.teilung, 1)} mm`]].map(q => `<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join('');
-  const gesamtG = g.PLA + g.PETG, kosten = (g.PLA * X.preisPLA + g.PETG * X.preisPETG) / 1000, infoBox = () => { const s = erg.stab; $('r-info').innerHTML = [['Faden', `${de(Math.ceil(K.laenge))} m`], ['Wolle', `${Math.ceil(K.laenge / LAUF)} Knäuel, ${de(Math.ceil(K.laenge / LAUF) * garnWahl(S).preis, 2)} €`], ['Größe', `Ø ${de(2 * x)} × ${de(z1 - z0)} mm`], ['Rippen', n], ['Rillen', `${K.n} je Rippe, ${de(n * K.n)} gesamt`], ['Druck', `${de(gesamtG)} g, ${de(kosten, 2)} €`], ['Stabilität', s === undefined ? '…' : s ? `<span${s.faktor < 2 ? ' class="rot"' : ''}>Faktor ${de(Math.floor(s.faktor * 10) / 10, 1)}</span>` : '–']].map(q => `<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join(''); }; infoBox();
+  const gesamtG = g.PLA + g.PETG, kosten = (g.PLA * X.preisPLA + g.PETG * X.preisPETG) / 1000, infoBox = () => { const s = erg.stab; $('r-info').innerHTML = [['Faden', `${de(Math.ceil(K.laenge))} m`], ['Wolle', `${Math.ceil(K.laenge / LAUF)} Knäuel, ${de(Math.ceil(K.laenge / LAUF) * garnWahl(S).preis, 2)} €`], ['Durchmesser', `${de(2 * x)} mm`], ['Gesamthöhe', `${de(z1 - z0)} mm`], ['Rippen', n], ['Rillen', `${K.n} je Rippe, ${de(n * K.n)} gesamt`], ['Druck', `${de(gesamtG)} g, ${de(kosten, 2)} €`], ['Stabilität', s === undefined ? '…' : s ? `<span${s.faktor < 2 ? ' class="rot"' : ''}>Faktor ${de(Math.floor(s.faktor * 10) / 10, 1)}</span>` : '–']].map(q => `<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join(''); }; infoBox();
   const L = [], ok = (g, a, b) => L.push([g, g ? a : b]);
   const schlupf = K.schlupf.filter(Boolean).length;
   if (erg.W.includes('lose')) ok(false, '', 'Ein Teil der Form hängt nicht am Spant und wurde entfernt.');
@@ -363,7 +380,7 @@ const J = () => JSON.stringify(JSON.parse(inhalt(S)), null, 1), selbst = p => p;
 const fuellung = q => { const id = q.id || q; return S.ex.fuell[id] ?? (id === 'rippe' ? 60 : id === 'ring' ? 40 : id === 'probe' ? 60 : parseInt(q.fuellung) || 25); };
 function exTeile() {
   const l = [{ id: 'rippe', name: 'Rippe', datei: 'Rippe', mat: 'PLA', mesh: erg.mesh, f: selbst, zahl: S.anzahl, polys: erg.polys, lage: 'flach' }, { id: 'ring', name: 'Kronenring', datei: 'Kronenring', mat: 'PLA', mesh: teile.ring, f: selbst, zahl: 1, lage: 'flach' }, ...teile.liste.map(q => ({ ...q, f: q.druck || selbst, zahl: 1, lage: (q.fuellung.split(',')[1] || 'flach').trim() }))];
-  return l.map(q => ({ ...q, fuell: fuellung(q), g: gramm(q.mesh, q.mat, S.ex.waende, fuellung(q)) }));
+  return l.map(q => ({ ...q, farbe: S[TEILFARBE[q.id]], fuell: fuellung(q), g: gramm(q.mesh, q.mat, S.ex.waende, fuellung(q)) }));
 }
 const exName = () => dateiname(S.ex.name) || dateiname(S.pname || '') || 'Fadenlampe';
 function exBauen() {                                          // [[Dateiname, Inhalt], ...] nach den Einstellungen der Maske
@@ -375,15 +392,43 @@ function exBauen() {                                          // [[Dateiname, In
     for (const p of P) { if (p.zuGross) hinweis.push(`${p.name} passt nicht auf das Druckbett.`); const key = p.name + p.mat; n.set(key, [p, (n.get(key)?.[1] || 0) + 1]); }        // gleiche Platten nur einmal schreiben
     let i = 0; for (const [p, mal] of n.values()) { const nm = `Platte_${++i}_${p.name}_${p.mat}${mal > 1 ? `_${mal}mal-drucken` : ''}${V}`; aus.push(X.format === 'stl' ? [nm + '.stl', G.stl(plattenNetz(p), nm)] : [nm + '.3mf', dreimf(nm, p.objekte)]); }
   } else for (const q of l) { const nm = `${q.datei}${q.zahl > 1 ? `_${q.zahl}x` : ''}${V}`; aus.push(X.format === 'stl' ? [nm + '.stl', G.stl(q.mesh, nm, q.f)] : [nm + '.3mf', dreimf(nm, platten([{ ...q, polys: null }], bett, X.abstand)[0].objekte)]); }
-  if (X.dxf) aus.push([`Rippe${V}.dxf`, G.dxf(erg.polys, erg.nummern?.oben)]); if (X.json) aus.push([`${exName()}_Projekt${V}.json`, J()]); if (X.csv) aus.push([`Stueckliste${V}.csv`, '\ufeff' + stueckliste(alle)]); if (X.txt) aus.push([`Hinweise${V}.txt`, '\ufeff' + hinweise(alle)]);
+  if (X.plan && planDa()) aus.push([`Zeichnung${V}.svg`, zeichnung(S, planDaten())]); if (X.dxf) aus.push([`Rippe${V}.dxf`, G.dxf(erg.polys, erg.nummern?.oben)]); if (X.json) aus.push([`${exName()}_Projekt${V}.json`, J()]); if (X.csv) aus.push([`Stueckliste${V}.csv`, '\ufeff' + stueckliste(alle)]); if (X.txt) aus.push([`Hinweise${V}.txt`, '\ufeff' + hinweise(alle)]);
   return { aus, hinweis };
+}
+// ---------- Technische Zeichnung ----------
+const plan_ = { t: 0, tb: 0, bild: '', bildSig: '', box: null }; let raumBild = null;
+function planDaten() {
+  const A = G.art(S), K = erg.K, X = S.ex, l = exTeile(), g = l.reduce((a, q) => a + q.g * q.zahl, 0), e = l.reduce((a, q) => a + q.g * q.zahl * X['preis' + q.mat] / 1000, 0), st = erg.stab;
+  return { erg, teile, name: S.pname || '', stand: S.stand, datum: new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' }), bild: plan_.bild, zahlen: [['Rippen', `${S.anzahl} × ${de(S.dicke, 1)} mm`], ['Rahmenbreite', `${de(S.band, 1)} mm`], ['Rillen gesamt', de(S.anzahl * K.n)], ['Rillentiefe', `${de(S.rTief, 1)} mm`], ['Faden', `${de(Math.ceil(K.laenge))} m, Ø ${de(S.kordel, 1)}`], ['Wolle', garnName(S).slice(0, 24)], ['Sicherung', VERB.find(v => v[0] === G.verbindung(S))[1].replace(' aus Filament', '')], A.haengt ? ['Ring unten', `Ø ${de(S.uD)} mm`] : ['Sockel', A.sockelwahl ? SOCKEL.find(x => x[0] === S.sArt)[1] : A.namen.unten], ['Birne', `${A.birne.name}, Ø ${de(S.birneD)} × ${de(S.birneL)}`], ['Loch für Fassung', `Ø ${de(S.fassung, 1)} mm`], ['Farbe Rippen', farbname(S.fRippe)], ['Farbe ' + A.namen.untenKurz, farbname(A.haengt ? S.fRing : S.fDeck)], ['Druck', `${de(g)} g, ${de(e, 2)} €`], ['Stabilität', st ? `Faktor ${de(Math.floor(st.faktor * 10) / 10, 1)}` : '–']] };
+}
+const planDa = () => erg && teile.ring && teile.typ === S.typ && sch() === umfeld;
+function planBald() { clearTimeout(plan_.t); plan_.t = setTimeout(planZeichnen, 420); }
+function planZeichnen(ohneBild) {
+  if (!planDa()) return; const el = $('plan'); if (!el.clientWidth) return;
+  try { el.innerHTML = zeichnung(S, planDaten()); } catch (e) { console.error(e); el.textContent = 'Zeichnung für diese Form nicht möglich.'; return; }
+  const v = el.firstChild; v.removeAttribute('width'); v.removeAttribute('height'); v.setAttribute('role', 'img'); v.setAttribute('aria-label', 'Technische Zeichnung mit Schnitt, Draufsicht und Einzelheiten'); planBlick();
+  if (!ohneBild) { clearTimeout(plan_.tb); plan_.tb = setTimeout(() => { const sig = umfeld + JSON.stringify([S.punkte, S.kerben, S.kordel, S.rTief, S.muster, S.versatz, S.rForm, S.breite, S.rahmen, S.gAn, S.birneD, S.birneL]); if (!raumBild || sig === plan_.bildSig || W.spielt) return; const b = raumBild(620, 720); if (b) { plan_.bild = b; plan_.bildSig = sig; planZeichnen(true); } }, 500); }
+}
+const planBlick = () => { const v = $('plan').firstChild; if (v?.setAttribute) v.setAttribute('viewBox', (plan_.box || [0, 0, 420, 297]).join(' ')); };
+{
+  const el = $('plan'), mass = () => { const b = plan_.box || [0, 0, 420, 297], r = el.getBoundingClientRect(), m = Math.max(b[2] / r.width, b[3] / r.height); return { b, r, m, x: b[0] + b[2] / 2 - r.width * m / 2, y: b[1] + b[3] / 2 - r.height * m / 2 }; }, finger = new Map(); let weite = 0;
+  const zoom = (f, cx, cy) => { const { b, r, m, x, y } = mass(), w = Math.min(560, Math.max(30, b[2] * f)), q = w / b[2], px = x + (cx - r.left) * m, py = y + (cy - r.top) * m; plan_.box = [px - (px - b[0]) * q, py - (py - b[1]) * q, w, b[3] * q]; planBlick(); };
+  el.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode ? 33 : 1))) * .0016), e.clientX, e.clientY); }, { passive: false });
+  const abst = () => { const [a, b] = [...finger.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  el.onpointerdown = e => { if (e.button) return; e.preventDefault(); el.setPointerCapture(e.pointerId); finger.set(e.pointerId, [e.clientX, e.clientY]); el.classList.add('zieht'); if (finger.size === 2) weite = abst(); };
+  el.onpointermove = e => { const a = finger.get(e.pointerId); if (!a) return; finger.set(e.pointerId, [e.clientX, e.clientY]); if (finger.size === 2) { const d = abst(), [p, q] = [...finger.values()]; zoom(weite / d, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2); weite = d; return; } const { b, m } = mass(); plan_.box = [b[0] - (e.clientX - a[0]) * m, b[1] - (e.clientY - a[1]) * m, b[2], b[3]]; planBlick(); };
+  el.onpointerup = el.onpointercancel = e => { finger.delete(e.pointerId); if (!finger.size) el.classList.remove('zieht'); };
+  el.ondblclick = $('plan-ganz').onclick = () => { plan_.box = null; planBlick(); };
+  $('plan-gross').onclick = () => { const a = $('editor').classList.toggle('plan-gross'); $('plan-gross').setAttribute('aria-pressed', a); if (!a) box.fest = false; };
+  $('plan-svg').onclick = async () => { await aktuell(); if (planDa()) await ablegen(`${exName()}_Zeichnung_V${S.stand}.svg`, zeichnung(S, planDaten()), $('plan-meld')); setTimeout(() => { $('plan-meld').textContent = ''; }, 5000); };
+  new ResizeObserver(() => { if (el.clientWidth && !el.firstChild) planBald(); }).observe(el);
 }
 const haelt = s => s.rForm !== 'einfach' && s.zwick >= 10;
 const stiftText = () => { const { o, u } = G.halter(S); return `${S.anzahl} × ${G.stift(S, o)} mm oben, ${S.anzahl} × ${G.stift(S, u)} mm unten, aus Filament 1,75 mm`; };
 const schraubenListe = () => G.verbindung(S) === 'stift' ? [[`Filament 1,75 mm, Länge ${G.stift(S, G.halter(S).o)} mm (oben)`, S.anzahl], [`Filament 1,75 mm, Länge ${G.stift(S, G.halter(S).u)} mm (unten)`, S.anzahl]] : G.verbindung(S) === 'm3' ? [[`Schraube M3 x ${G.schraube(G.halter(S).o)} (oben)`, S.anzahl], [`Schraube M3 x ${G.schraube(G.halter(S).u)} (unten)`, S.anzahl]] : [];
 function stueckliste(l) {
-  const A = G.art(S), X = S.ex, z = x => String(x).replace('.', ','), r = [['Teil', 'Anzahl', 'Material', 'Füllung %', 'Gewicht gesamt g', 'Kosten ca. €']]; let sg = 0, se = 0;
-  for (const q of l) { const g = q.g * q.zahl, e = g * X['preis' + q.mat] / 1000; sg += g; se += e; r.push([q.name, q.zahl, q.mat, q.fuell, z(g.toFixed(0)), z(e.toFixed(2))]); } r.push(['Summe Druck', '', '', '', z(sg.toFixed(0)), z(se.toFixed(2))], []);
+  const A = G.art(S), X = S.ex, z = x => String(x).replace('.', ','), r = [['Teil', 'Anzahl', 'Material', 'Farbe', 'Füllung %', 'Gewicht gesamt g', 'Kosten ca. €']]; let sg = 0, se = 0;
+  for (const q of l) { const g = q.g * q.zahl, e = g * X['preis' + q.mat] / 1000; sg += g; se += e; r.push([q.name, q.zahl, q.mat, TEILFARBE[q.id] ? farbname(S[TEILFARBE[q.id]]) : '', q.fuell, z(g.toFixed(0)), z(e.toFixed(2))]); } r.push(['Summe Druck', '', '', '', '', z(sg.toFixed(0)), z(se.toFixed(2))], []);
   r.push(['Zukauf', 'Menge'], [`${garnName(S)}, 100 % Wolle, ${garnWahl(S).url}`, `${Math.ceil(erg.K.laenge)} m (${Math.ceil(erg.K.laenge / LAUF)} Knäuel à ${LAUF} m)`], [`LED ${A.birne.name}, max. ${A.birne.watt} W, Ø ${S.birneD} x ${S.birneL} mm`, 1], [`Fassung ${A.birne.name}, Kunststoff, Gewinde für ${z(S.fassung)} mm Loch`, 1], ...schraubenListe(), ...(A.werte?.(S, de) || [])); return r.map(x => x.map(y => /[;"]/.test(y) ? `"${String(y).replace(/"/g, '""')}"` : y).join(';')).join('\r\n') + '\r\n';
 }
 function hinweise(l) {
@@ -400,14 +445,14 @@ function exZeigen() {
     const [c, f] = tr.querySelectorAll('input'); c.onchange = () => { if (c.checked) delete X.aus[q.id]; else X.aus[q.id] = true; exNeu(); }; f.onchange = () => { if (Number.isFinite(f.valueAsNumber)) X.fuell[q.id] = Math.min(100, Math.max(5, Math.round(f.valueAsNumber))); exNeu(); }; return tr;
   }));
   $('x-summe').textContent = `${de(g)} g, ca. ${de(e, 2)} €`;
-  for (const k in XK) $(XK[k]).value = X[k]; for (const k in EXGRENZEN) $('x-' + k).value = X[k]; for (const k of ['probe', 'dxf', 'json', 'txt', 'csv']) $('x-' + k).checked = X[k]; $('x-name').value = X.name; $('x-name').placeholder = exName(); $('z-x-abstand').hidden = X.anordnung !== 'platten';
-  $('k-x-teile').textContent = `${l.filter(q => !X.aus[q.id]).length} von ${l.length}`; $('k-x-format').textContent = `${X.format.toUpperCase()}, ${X.anordnung === 'platten' ? 'fertige Platten' : 'Einzelteile'}`; $('k-x-druck').textContent = `${X.waende} Wände, ${de(X.schicht, 2)} mm`; $('k-x-genau').textContent = X.schrumpfPLA || X.schrumpfPETG || X.probe ? [X.schrumpfPLA ? `PLA +${de(X.schrumpfPLA, 2)} %` : '', X.schrumpfPETG ? `PETG +${de(X.schrumpfPETG, 2)} %` : '', X.probe ? 'mit Passprobe' : ''].filter(Boolean).join(', ') : 'ohne Ausgleich'; $('k-x-mehr').textContent = ['dxf', 'csv', 'txt', 'json'].filter(k => X[k]).map(k => k.toUpperCase()).join(', ') || 'keine';
-  const offen = l.filter(q => X.aus[q.id] === undefined).length || X.probe || X.dxf || X.json || X.txt || X.csv; $('x-los').disabled = !offen; $('ex-warn').textContent = pruefe.schlecht ? `Achtung: ${pruefe.schlecht} ${pruefe.schlecht === 1 ? 'offener Punkt' : 'offene Punkte'} in der Prüfung.` : ''; $('meldung').textContent = `Dieser Export wird V${S.stand}.`;
+  for (const k in XK) $(XK[k]).value = X[k]; for (const k in EXGRENZEN) $('x-' + k).value = X[k]; for (const k of ['probe', 'dxf', 'plan', 'json', 'txt', 'csv']) $('x-' + k).checked = X[k]; $('x-name').value = X.name; $('x-name').placeholder = exName(); $('z-x-abstand').hidden = X.anordnung !== 'platten';
+  $('k-x-teile').textContent = `${l.filter(q => !X.aus[q.id]).length} von ${l.length}`; $('k-x-format').textContent = `${X.format.toUpperCase()}, ${X.anordnung === 'platten' ? 'fertige Platten' : 'Einzelteile'}`; $('k-x-druck').textContent = `${X.waende} Wände, ${de(X.schicht, 2)} mm`; $('k-x-genau').textContent = X.schrumpfPLA || X.schrumpfPETG || X.probe ? [X.schrumpfPLA ? `PLA +${de(X.schrumpfPLA, 2)} %` : '', X.schrumpfPETG ? `PETG +${de(X.schrumpfPETG, 2)} %` : '', X.probe ? 'mit Passprobe' : ''].filter(Boolean).join(', ') : 'ohne Ausgleich'; $('k-x-mehr').textContent = ['plan', 'dxf', 'csv', 'txt', 'json'].filter(k => X[k]).map(k => k === 'plan' ? 'SVG' : k.toUpperCase()).join(', ') || 'keine';
+  const offen = l.filter(q => X.aus[q.id] === undefined).length || X.probe || X.dxf || X.plan || X.json || X.txt || X.csv; $('x-los').disabled = !offen; $('ex-warn').textContent = pruefe.schlecht ? `Achtung: ${pruefe.schlecht} ${pruefe.schlecht === 1 ? 'offener Punkt' : 'offene Punkte'} in der Prüfung.` : ''; $('meldung').textContent = `Dieser Export wird V${S.stand}.`;
 }
 function exNeu() { pruefe(); merken(); exZeigen(); }
 for (const k in XK) $(XK[k]).onchange = e => { S.ex[k] = e.target.value; exNeu(); };
 for (const k in EXGRENZEN) $('x-' + k).onchange = e => { const x = e.target.valueAsNumber, [a, b] = EXGRENZEN[k]; if (Number.isFinite(x)) S.ex[k] = Math.min(b, Math.max(a, k === 'waende' ? Math.round(x) : x)); exNeu(); };
-for (const k of ['probe', 'dxf', 'json', 'txt', 'csv']) $('x-' + k).onchange = e => { S.ex[k] = e.target.checked; exNeu(); };
+for (const k of ['probe', 'dxf', 'plan', 'json', 'txt', 'csv']) $('x-' + k).onchange = e => { S.ex[k] = e.target.checked; exNeu(); };
 $('x-name').onchange = e => { S.ex.name = dateiname(e.target.value).slice(0, 50); exNeu(); };
 $('x-standard').onclick = () => { S.ex = structuredClone(EX); exNeu(); };
 async function aktuell() { if (plan) { cancelAnimationFrame(plan); plan = 0; rechne(); } umfeldBauen(); if (erg.stab === undefined) { clearTimeout(rechne.s); await stabilRechnen(); } }
@@ -576,7 +621,7 @@ async function raum() {
   const sz = new T.Scene(); sz.background = new T.Color('#2a1a10');
   const k = new T.PerspectiveCamera(33, 1, 3, 9000); k.up.set(0, 0, 1); k.position.set(300, -820, 430);
   const c = new OrbitControls(k, r.domElement); c.target.set(0, 0, 172); c.minPolarAngle = 0; c.maxPolarAngle = Math.PI; c.minDistance = 30;      // frei von ganz oben bis ganz unten c.maxDistance = 2200; c.update();
-  const holz = new T.MeshStandardMaterial({ color: '#d8a466', roughness: .75, flatShading: true }), nuss = new T.MeshStandardMaterial({ color: '#80502f', roughness: .7, flatShading: true }), garn = new T.MeshStandardMaterial({ color: '#f4ecda', roughness: .9 });
+  const holz = new T.MeshStandardMaterial({ color: '#d8a466', roughness: .75, flatShading: true }), nuss = new T.MeshStandardMaterial({ color: '#80502f', roughness: .7, flatShading: true }), fussMat = holz.clone(), ringMat = nuss.clone(), rohrMat = new T.MeshStandardMaterial({ color: '#d6b36a', metalness: .35, roughness: .4 }), garn = new T.MeshStandardMaterial({ color: '#f4ecda', roughness: .9 });
   const boden = new T.Mesh(new T.CircleGeometry(2600, 64), new T.MeshStandardMaterial({ color: '#8a6a50', roughness: .95 })); boden.receiveShadow = true; boden.position.z = -.5; sz.add(boden);
   const wand = new T.Mesh(new T.PlaneGeometry(6000, 3000), new T.MeshStandardMaterial({ color: '#b99b80', roughness: 1 })); wand.rotation.x = Math.PI / 2; wand.position.set(0, 520, 1400); wand.receiveShadow = true; sz.add(wand);
   const him = new T.HemisphereLight('#fff4e6', '#6b4a33', 1), sonne = new T.DirectionalLight('#fff3e0', 1.6); sonne.position.set(-500, -800, 1100); sz.add(him, sonne);
@@ -601,10 +646,10 @@ async function raum() {
     garnU.uWdh.value = S.wRapport; male();
   };
   const tinteGeo = (lagen, breit) => { const v = [], b = breit / 2; for (const [l, z] of lagen) for (const q of l) for (let i = 1; i < q.length; i++) { const [a, c] = [q[i - 1], q[i]], n = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, x = (c[0] - a[0]) / n * b, y = (c[1] - a[1]) / n * b, p = (o, s, e) => [o[0] + e * x * .6 - s * y, o[1] + e * y * .6 + s * x, z]; v.push(...p(a, 1, -1), ...p(a, -1, -1), ...p(c, -1, 1), ...p(a, 1, -1), ...p(c, -1, 1), ...p(c, 1, 1)); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); return g; };
-  let tinten = []; const beschriften = (m, n, z, dick) => { if (!m || !n?.striche.length) return; const x = new T.Mesh(tinteGeo([[n.striche, z - Math.min(S.gT, dick / 4) * .5]], G.strichbreite(S, S.gRH)), hell); m.add(x); tinten.push(x); }, hell = new T.MeshBasicMaterial({ color: '#e9c48f', side: T.DoubleSide });
+  let tinten = []; const beschriften = (m, n, z, dick) => { if (!m || !n?.striche.length) return; const x = new T.Mesh(tinteGeo([[n.striche, z - Math.min(S.gT, dick / 4) * .5]], G.strichbreite(S, S.gRH)), m === ring ? hellRing : hell); m.add(x); tinten.push(x); }, hell = new T.MeshBasicMaterial({ color: '#e9c48f', side: T.DoubleSide }), hellRing = hell.clone();
   let gravur = null; const tinte = new T.MeshBasicMaterial({ color: '#3a2212', side: T.DoubleSide });
   let rippen = [], ring = null, koerper = [], rohr = null, faden = null; const zyl = new T.CylinderGeometry(1, 1, 1, 8, 1).rotateX(Math.PI / 2);
-  const an = i => $(i).getAttribute('aria-pressed') === 'true';
+  let nurBild = null; const an = i => nurBild ? nurBild[i] : $(i).getAttribute('aria-pressed') === 'true';
   // ---------- Ansichtsarten ----------
   // Kanten: zweiter Durchgang schreibt Kennung, Tiefe und Normale, ein Vollbild-Shader zieht daraus gleichmäßig feine Linien
   const STILE = {
@@ -634,9 +679,9 @@ async function raum() {
           if (c.x > .05 && c.x < 1. && a.x > .05 && b.x > .05 && a.x < 1. && b.x < 1. && abs(a.y + b.y - 2. * c.y) > .005 * c.y) s = 1.; }
         return s; }
       void main() { float s = (rand(vU + uP * vec2(-.25, -.25)) + rand(vU + uP * vec2(.25, -.25)) + rand(vU + uP * vec2(-.25, .25)) + rand(vU + uP * vec2(.25, .25))) * .25; if (s < .01) discard; gl_FragColor = vec4(uFarbe, s * .92); }` })); linBild.frustumCulled = false; linSz.add(linBild);
-  const zeichne = () => {
+  const zeichne3d = () => {
     if (!STILE[stil].linien) { k.layers.enableAll(); r.render(sz, k); return; }
-    sz.traverse(o => { if (o.isSprite || o.userData.schild) o.layers.set(1); else if (o === boden || o === wand || o.material === tinte || o.material === hell) o.layers.set(2); });
+    sz.traverse(o => { if (o.isSprite || o.userData.schild) o.layers.set(1); else if (o === boden || o === wand || o.material === tinte || o.material === hell || o.material === hellRing) o.layers.set(2); });
     const g = sz.background, g2 = r.getDrawingBufferSize(new T.Vector2()), pr = r.getPixelRatio(), f = pr < 2 ? 2 : 1, sch = r.shadowMap.autoUpdate; if (kennung.width !== g2.x * f || kennung.height !== g2.y * f) kennung.setSize(g2.x * f, g2.y * f);
     linU.uP.value.set(1 / g2.x, 1 / g2.y); linU.uD.value = STILE[stil].weiss ? .3 : .15; linU.uW.value = Math.max(1, kante * pr); linU.uF.value = g2.y / 2 / Math.tan(k.fov * Math.PI / 360) * S.kordel;
     k.layers.set(0); k.layers.enable(2); r.render(sz, k);
@@ -645,13 +690,13 @@ async function raum() {
   };
   const stilSetzen = () => {
     const t = STILE[stil], frei = !!t.grund; sz.background.set(t.grund || '#2a1a10'); r.toneMapping = t.flach ? T.NoToneMapping : T.ACESFilmicToneMapping; boden.visible = !frei;
-    for (const m of [holz, nuss, glas, km, fas.material, rohr?.material]) if (m) { m.userData.f ??= { c: m.color.getHex(), m: m.metalness }; m.color.setHex(t.weiss ? 0xffffff : m.userData.f.c); m.metalness = t.flach ? 0 : m.userData.f.m; }
-    for (const m of [holz, nuss]) if (m.transparent !== !!t.klar) { m.transparent = !!t.klar; m.opacity = t.klar ? .28 : 1; m.depthWrite = !t.klar; m.needsUpdate = true; }
-    hell.color.set(t.weiss || t.klar ? '#3a2212' : '#e9c48f'); garnU.uAn.value = t.weiss ? 0 : 1;
+    for (const m of [holz, nuss, ringMat, fussMat, glas, km, fas.material, rohrMat]) if (m) { m.userData.f ??= { c: m.color.getHex(), m: m.metalness }; m.color.setHex(t.weiss ? 0xffffff : m.userData.f.c); m.metalness = t.flach ? 0 : m.userData.f.m; }
+    for (const m of [holz, nuss, ringMat, fussMat]) if (m.transparent !== !!t.klar) { m.transparent = !!t.klar; m.opacity = t.klar ? .28 : 1; m.depthWrite = !t.klar; m.needsUpdate = true; }
+    hell.color.set(t.weiss || t.klar ? '#3a2212' : kontrast(S.fDeck)); hellRing.color.set(t.weiss || t.klar ? '#3a2212' : kontrast(S.fRing)); tinte.color.set(t.weiss || t.klar ? '#3a2212' : kontrast(S.fRippe)); garnU.uAn.value = t.weiss ? 0 : 1;
     if (t.flach) { him.color.set('#fff'); him.groundColor.set('#fff'); him.intensity = Math.PI; sonne.intensity = lampe.intensity = glas.emissiveIntensity = 0; garn.emissive.set('#000'); } else { him.color.set('#fff4e6'); him.groundColor.set('#6b4a33'); }
     $('licht').disabled = !!t.flach; $('stil-k').hidden = !t.linien; for (const b of $('stile').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.stil === stil);
   };
-  let ausst = 0; const male = () => { if (!ausst) ausst = requestAnimationFrame(() => { ausst = 0; const tief = (c.target.z - k.position.z) / Math.max(1, k.position.distanceTo(c.target)); unten.intensity = Math.max(0, Math.min(1, tief * 2.5)) * (STILE[stil].flach ? 0 : 1.3); unten.position.copy(k.position); unten.target.position.copy(c.target); wand.visible = !W.an && !STILE[stil].grund && tief < .15; zeichne(); }); };
+  let ausst = 0; const male = () => { if (!ausst) ausst = requestAnimationFrame(() => { ausst = 0; const tief = (c.target.z - k.position.z) / Math.max(1, k.position.distanceTo(c.target)); unten.intensity = Math.max(0, Math.min(1, tief * 2.5)) * (STILE[stil].flach ? 0 : 1.3); unten.position.copy(k.position); unten.target.position.copy(c.target); wand.visible = !W.an && !STILE[stil].grund && tief < .15; zeichne3d(); }); };
   c.addEventListener('change', male);
   // Eigener Mausrad-Zoom: OrbitControls springt bei Browser-Zoom unter 100 % sofort an den Anschlag
   let ziel = 0, lauf = 0; const abstand = () => k.position.distanceTo(c.target);
@@ -780,14 +825,26 @@ async function raum() {
     const K = erg.K; faden = new T.InstancedMesh(zyl, garn, Math.max(1, K.n * S.anzahl)); faden.castShadow = true; const o = new T.Object3D(), a = new T.Vector3(), b = new T.Vector3(), z = new T.Vector3(0, 0, 1), q = new T.Matrix4(); let w = 0;
     for (let i = 0; i < K.n; i++) { const f = G.feld(S, K, i); a.set(...f[0]); b.set(...f[1]); const d = b.clone().sub(a), l = d.length(); o.position.copy(a).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(z, d.divideScalar(l)); o.scale.set(S.kordel / 2, S.kordel / 2, l); o.updateMatrix(); for (let j = 0; j < S.anzahl; j++) faden.setMatrixAt(w++, q.makeRotationZ(j * 2 * Math.PI / S.anzahl).multiply(o.matrix)); }
     { const l = new Float32Array(Math.max(1, K.n * S.anzahl) * 2); if (K.n) for (const x of G.wickelfolge(S, K).schritte) { const q = (x.von * S.anzahl + x.rippe) * 2; l[q] = x.meter - x.stueck; l[q + 1] = x.stueck; } lageAn(faden, l); if (K.n) { fadenInnen = innenNetz(garn, G.wickelfolge(S, K).schritte); sz.add(fadenInnen); } } raumGarn();
-    faden.count = w; faden.frustumCulled = false; sz.add(faden); if (W.an) { spielen(false); wickelNeu(); wickBauen(); } sicht(); if (W.an) wickelZeigen();
+    faden.count = w; faden.frustumCulled = false; sz.add(faden); if (W.an) { spielen(false); wickelNeu(); wickBauen(); } raumFarben(); if (W.an) wickelZeigen();
   };
   raumUmfeld = () => {
-    for (const m of [ring, rohr, ...koerper]) if (m) { sz.remove(m); m.geometry.dispose(); } rohr = null; ring = new T.Mesh(geo(teile.ring), nuss);
-    koerper = teile.liste.map(q => { const m = new T.Mesh(geo(q.mesh), q.mat === 'PLA' ? holz : nuss); m.position.set(0, q.y || 0, q.z); return m; });
-    const ro = G.art(S).szene(S).rohr; if (ro) { rohr = new T.Mesh(new T.CylinderGeometry(ro.d / 2, ro.d / 2, ro.z1 - ro.z0, 40), new T.MeshStandardMaterial({ color: '#d6b36a', metalness: .35, roughness: .4 })); rohr.rotation.x = Math.PI / 2; rohr.position.z = (ro.z0 + ro.z1) / 2; }
+    for (const m of [ring, rohr, ...koerper]) if (m) { sz.remove(m); m.geometry.dispose(); } rohr = null; ring = new T.Mesh(geo(teile.ring), ringMat);
+    koerper = teile.liste.map(q => { const m = new T.Mesh(geo(q.mesh), q.id === 'fuss' ? fussMat : nuss); m.position.set(0, q.y || 0, q.z); return m; });
+    const ro = G.art(S).szene(S).rohr; if (ro) { rohr = new T.Mesh(new T.CylinderGeometry(ro.d / 2, ro.d / 2, ro.z1 - ro.z0, 40), rohrMat); rohr.rotation.x = Math.PI / 2; rohr.position.z = (ro.z0 + ro.z1) / 2; }
     for (const x of tinten) x.geometry.dispose(); tinten = []; { const H = G.halter(S), d = (G.haengt(S) ? H.u : H.o).d; beschriften(ring, teile.ring.nummern, d, d); if (G.haengt(S)) beschriften(koerper[0], teile.liste[0].mesh.nummern, S.oH, S.oH); else beschriften(koerper[0], teile.deckNr, G.deck(S), S.uH); }
     for (const m of [ring, rohr, ...koerper]) if (m) { m.castShadow = m.receiveShadow = true; sz.add(m); } sicht(); if (einpassen) raumEinpassen();
+  };
+  raumFarben = () => { for (const [m, k] of [[holz, 'fRippe'], [ringMat, 'fRing'], [nuss, 'fDeck'], [fussMat, 'fFuss'], [rohrMat, 'fRohr'], [km, 'fKabel'], [fas.material, 'fKabel']]) { m.color.set(S[k]); m.userData.f = { c: m.color.getHex(), m: m.userData.f?.m ?? m.metalness }; } sicht(); };
+  // Strichbild der ganzen Lampe für die technische Zeichnung, ohne die Ansicht zu verändern
+  raumBild = (b, h) => {
+    if (!ring || !faden || W.an || r.getContext().isContextLost()) return ''; const pos = k.position.clone(), zi = c.target.clone(), fov = k.fov, asp = k.aspect, far = k.far, st0 = stil, k0 = kante, pr = r.getPixelRatio(), gr = r.getSize(new T.Vector2()); let url = '';
+    try {
+      nurBild = { licht: false, einzeln: false, faeden: true, infos: true, ganz: true }; stil = 'strich'; kante = 1; sicht(); kabel.visible = wand.visible = false;
+      const z = erg.umriss.map(p => p[1]), H = G.halter(S), u = G.haengt(S) ? Math.min(...z, H.u.v) : Math.min(...z, G.art(S).szene(S).boden), o = Math.max(...z, H.o.b), x = Math.max(...erg.umriss.map(p => p[0])), m = (o + u) / 2; k.clearViewOffset(); k.fov = 10; k.aspect = b / h; k.far = 60000;
+      const tn = Math.tan(5 * Math.PI / 180), d = Math.max((Math.cos(.6) * (o - u) / 2 + Math.sin(.6) * x) / tn, x / tn / k.aspect) * 1.06 + x; k.position.set(.58 * d * .825, -.815 * d * .825, m + d * .565); k.lookAt(0, 0, m); k.updateProjectionMatrix(); r.setPixelRatio(1); r.setSize(b, h, false); zeichne3d(); url = r.domElement.toDataURL('image/png');
+    } catch (e) { console.error(e); } finally {
+      nurBild = null; stil = st0; kante = k0; k.fov = fov; k.aspect = asp; k.far = far; k.position.copy(pos); c.target.copy(zi); k.lookAt(zi); r.setPixelRatio(pr); r.setSize(gr.x, gr.y); versatz(); c.update(); sicht(); zeichne3d();
+    } return url;
   };
   // Lampe ins Bild rücken: ganz oder nur der Schirm
   raumEinpassen = () => {
@@ -805,7 +862,7 @@ async function raum() {
   // Lampe über dem Bedienfeld der Wickelhilfe zeigen
   function versatz() { const w = el.clientWidth, h = el.clientHeight, u = W.an ? $('hilfe').offsetHeight : 0; if (u) k.setViewOffset(w, h, 0, (u - 60) / 2, w, h); else k.clearViewOffset(); k.updateProjectionMatrix(); }
   new ResizeObserver(() => { const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return; r.setSize(w, h); k.aspect = w / h; k.fov = w / h < 1 ? 33 / Math.sqrt(w / h) : 33; versatz(); male(); }).observe(el);
-  $('ganz').setAttribute('aria-pressed', true); if (erg) raumNeu(); if (teile.ring) raumUmfeld();
+  $('ganz').setAttribute('aria-pressed', true); raumFarben(); if (erg) raumNeu(); if (teile.ring) raumUmfeld(); plan_.bildSig = ''; planBald();
 }
 
 // ---------- Start ----------

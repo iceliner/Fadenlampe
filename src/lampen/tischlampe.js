@@ -1,5 +1,5 @@
-import { registriere, halter } from '../geo.js';
-import { sockelForm, sockelEintrag, sockelRegler, sockelPruefung } from './tischsockel.js';
+import { registriere } from '../geo.js';
+import { sockelForm, sockelEintrag, sockelRegler, sockelPruefung, sockelFuss, sockelBild, sockelVerborgen, sockelTitel } from './tischsockel.js';
 
 registriere({
   id: 'tisch', name: 'Tischlampe', gruppe: 'gross', innen: 54,
@@ -11,7 +11,7 @@ registriere({
   koerper: sockelForm,
   teile: s => [sockelEintrag(s)],
   szene: () => ({ boden: 0 }),
-  fuss: s => halter(s).dr + 84 + s.sFuss,
+  fuss: sockelFuss, bild: sockelBild, verborgen: sockelVerborgen, titel: sockelTitel, sockelwahl: true,
   pruefung: sockelPruefung,
   hinweise: () => 'Fertig verdrahtete E27-Kunststofffassung, Schutzklasse II.\r\nKabelauslass vor dem Einbau auf Grate prüfen.'
 });

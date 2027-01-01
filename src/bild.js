@@ -7,9 +7,9 @@ export function seite(s, { massstab = null, rand = 14, masse = false } = {}) {
   const z = form.map(p => p[1]), x = Math.max(o.hub, u.hub, ...form.map(p => p[0])), oben = Math.max(o.b, ...z), unten = Math.min(u.v, ...z); let g = '', bo = unten, bx = x;
   const re = (x0, z0, x1, z1, f, e = '') => `<rect x="${x0}" y="${-z1}" width="${x1 - x0}" height="${z1 - z0}" fill="var(--${f})" ${e}/>`;
   if (!A.haengt) {
-    const c = [[0, D], [u.ra + 1, D], [u.ra + 2, D - 1], ...A.koerper(s)]; c.push([0, c.at(-1)[1]]); bo = Math.min(bo, sc.boden); bx = Math.max(bx, A.fuss(s));
+    const teile = A.bild?.(s), c = [[0, D], [u.ra + 1, D], [u.ra + 2, D - 1], ...A.koerper(s)]; c.push([0, c.at(-1)[1]]); bo = Math.min(bo, sc.boden); bx = Math.max(bx, A.fuss(s));
     if (sc.rohr) g += re(-sc.rohr.d / 2, sc.rohr.z0, sc.rohr.d / 2, sc.rohr.z1, 'leise') + re(-A.fuss(s), sc.boden, A.fuss(s), sc.boden + s.fussH, 'nuss', 'rx="6"');
-    g += `<path d="${P(c)}${P(sp(c))}" fill="var(--nuss)"/>`;
+    g += `<path d="${teile ? teile.map(P).join('') : P(c) + P(sp(c))}" fill="var(--nuss)"/>`;
   } else g += re(-1.6, o.z, 1.6, oben + 70, 'leise') + re(-o.ra, o.z - o.d / 2, o.ra, o.z + o.d / 2, 'nuss');
   const r = A.haengt ? u : o; g += re(-r.ra, r.z - r.d / 2, r.ra, r.z + r.d / 2, 'nuss');
   g += `<path transform="translate(0 ${A.haengt ? -o.z : -D}) scale(1 ${A.haengt ? -1 : 1})" d="${birnenPfad(s.birneD, s.birneL)}" fill="#f6d68f" stroke="var(--nuss)" stroke-width="1.5"/>`;

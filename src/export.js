@@ -48,9 +48,10 @@ export const plattenNetz = p => vereint(p.objekte.flatMap(o => o.orte.map(([c, s
 // 3MF: objekte wie oben, je Objekt beliebig viele Orte
 const xml = t => t.replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]), z = x => +x.toFixed(4);
 export function dreimf(titel, objekte) {
-  const t = ['<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="de-DE" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n<metadata name="Title">', xml(titel), '</metadata>\n<metadata name="Application">Rippen-Generator</metadata>\n<resources>\n'];
+  const t = ['<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="de-DE" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n<metadata name="Title">', xml(titel), '</metadata>\n<metadata name="Application">Rippen-Generator</metadata>\n<resources>\n'], farben = [...new Set(objekte.map(o => o.farbe).filter(Boolean))];
+  if (farben.length) t.push('<basematerials id="1000">', ...farben.map(f => `<base name="${f}" displaycolor="${f.toUpperCase()}FF"/>`), '</basematerials>\n');
   objekte.forEach((o, n) => {
-    t.push(`<object id="${n + 1}" type="model" name="${xml(o.name)}"><mesh><vertices>\n`); const m = o.mesh;
+    t.push(`<object id="${n + 1}" type="model" name="${xml(o.name)}"${o.farbe ? ` pid="1000" pindex="${farben.indexOf(o.farbe)}"` : ''}><mesh><vertices>\n`); const m = o.mesh;
     for (let i = 0; i < m.v.length; i += 3) { const p = o.f([m.v[i], m.v[i + 1], m.v[i + 2]]); t.push(`<vertex x="${z(p[0])}" y="${z(p[1])}" z="${z(p[2])}"/>\n`); }
     t.push('</vertices><triangles>\n'); for (let i = 0; i < m.i.length; i += 3) t.push(`<triangle v1="${m.i[i]}" v2="${m.i[i + 1]}" v3="${m.i[i + 2]}"/>\n`); t.push('</triangles></mesh></object>\n');
   });
