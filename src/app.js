@@ -64,7 +64,7 @@ try { const o = JSON.parse(localStorage.getItem('rippen-rubriken')); if (Array.i
 for (const d of RUB) d.addEventListener('toggle', () => { try { localStorage.setItem('rippen-rubriken', JSON.stringify(RUB.filter(x => x.open).map(x => x.id))); } catch {} $('alle').textContent = RUB.some(x => x.open) ? 'Alle zuklappen' : 'Alle aufklappen'; });
 $('alle').onclick = () => { const auf = !RUB.some(x => x.open); for (const d of RUB) d.open = auf; };
 function kopfzeilen() {
-  const A = G.art(S), g = gesamt(S), t = { art: A.name, form: G.VORLAGEN.find(v => v.id === S.tpl)?.name || 'Eigene Form', groesse: `Ø ${de(g.d)} × ${de(g.h)} mm`, rippe: `${S.anzahl} × ${de(S.dicke, 1)} mm`, o: `Ø ${de(S.oD)}, ${de(S.oH, 1)} dick`, u: A.haengt ? `Ø ${de(S.uD)}, ${de(S.uH, 1)} dick` : `Ø ${de(S.uD)}${A.regler.includes('deckH') ? `, ${de(S.deckH)} hoch` : ''}`, mast: 'mastL' in S ? `Ø ${de(S.mastD)} × ${de(S.mastL)} mm` : '', luft: $('lForm').selectedOptions[0]?.text || '', birne: `Ø ${de(S.birneD)} × ${de(S.birneL)} mm`, faden: `${S.kerben} Rillen, ${de(S.rTief, 1)} mm tief`, pass: `${de(S.spiel, 2)} mm Spiel`, nr: `${{ skala: S.nJe === 1 ? 'jede' : `jede ${S.nJe}.`, akt: 'Start und Ziel', aus: 'aus' }[S.nArt]}${S.gAn ? ', graviert' : ''}`, wolle: `Kauni ${garnWahl(S).id}`, druck: S.bett === 'ohne' ? 'ohne Begrenzung' : bettMass(S).slice(0, 2).join(' × ') };
+  const A = G.art(S), g = gesamt(S), t = { art: A.name, form: G.VORLAGEN.find(v => v.id === S.tpl)?.name || 'Eigene Form', groesse: `Ø ${de(g.d)} × ${de(g.h)} mm`, rippe: `${S.anzahl} × ${de(S.dicke, 1)} mm`, o: `Ø ${de(S.oD)}, ${de(S.oH, 1)} dick`, u: A.haengt ? `Ø ${de(S.uD)}, ${de(S.uH, 1)} dick` : `Ø ${de(S.uD)}${A.regler.includes('deckH') ? `, ${de(S.deckH)} hoch` : ''}`, mast: 'mastL' in S ? `Ø ${de(S.mastD)} × ${de(S.mastL)} mm` : '', luft: $('lForm').selectedOptions[0]?.text || '', birne: `Ø ${de(S.birneD)} × ${de(S.birneL)} mm`, faden: `${S.kerben} Rillen, ${de(S.rTief, 1)} mm tief`, pass: `${de(S.spiel, 2)} mm Spiel`, nr: `${{ skala: [S.nJe && `Zahl ${S.nJe}`, S.nStr && `Strich ${S.nStr}`].filter(Boolean).join(', ') || 'ohne Skala', akt: 'Start und Ziel', aus: 'aus' }[S.nArt]}${S.gAn || S.gRing ? ', graviert' : ''}`, wolle: `Kauni ${garnWahl(S).id}`, druck: S.bett === 'ohne' ? 'ohne Begrenzung' : bettMass(S).slice(0, 2).join(' × ') };
   for (const k in t) $('k-' + k).textContent = t[k];
 }
 function zeigeWerte(ohne) {
@@ -86,8 +86,14 @@ function zeigeWerte(ohne) {
   for (const k of ['bettX', 'bettY', 'bettZ']) $('z-' + k).style.display = S.bett === 'eigen' ? '' : 'none'; $('birne').value = BIRNEN.some(b => b[0] === `${S.birneD}x${S.birneL}`) ? `${S.birneD}x${S.birneL}` : 'eigen';
   $('muster').value = S.muster; $('bett').value = S.bett; $('fenster').checked = S.fenster; $('strebe').checked = S.strebe; $('strebe').disabled = !S.fenster;
   for (const b of $('vorlagen').children) b.setAttribute('aria-pressed', b.dataset.t === S.tpl);
-  for (const k of ['nAlle', 'nRip', 'gAn']) $(k).checked = S[k]; $('w-nr').value = S.nArt; for (const [k, da] of [['nJe', S.nArt === 'skala'], ['nPx', S.nArt === 'skala'], ['nAlle', S.nArt === 'skala'], ['nPxA', S.nArt !== 'aus'], ['gJe', S.gAn], ['gH', S.gAn], ['gT', S.gAn], ['gSeite', S.gAn]]) $('z-' + k).hidden = !da;
+  for (const k of ['nAlle', 'nRip', 'gAn', 'gRing']) $(k).checked = S[k]; $('w-nr').value = S.nArt; for (const [k, da] of [['nJe', S.nArt === 'skala'], ['nStr', S.nArt === 'skala'], ['nPx', S.nArt === 'skala'], ['nAlle', S.nArt === 'skala'], ['nPxA', S.nArt !== 'aus'], ['gJe', S.gAn], ['gStr', S.gAn], ['gSL', S.gAn && S.gStr > 0], ['gH', S.gAn && S.gJe > 0], ['gT', S.gAn || S.gRing], ['gRH', S.gRing], ['gSeite', S.gAn]]) $('z-' + k).hidden = !da;
+  for (const b of document.querySelectorAll('.sprung button')) b.setAttribute('aria-pressed', S[b.dataset.k] === +b.dataset.w);
   garnZeigen(); kopfzeilen();
+}
+for (const k of ['nJe', 'nStr', 'gJe', 'gStr']) {             // gängige Sprünge zum Antippen, das Zahlenfeld nimmt jeden anderen Wert
+  const d = document.createElement('div'); d.className = 'sprung'; d.setAttribute('role', 'group'); d.setAttribute('aria-label', REGLER.find(r => r[1] === k)[2]);
+  for (const w of [0, 1, 2, 5, 10, 20, 50]) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.dataset.w = w; b.textContent = w || 'Aus'; b.title = w ? `Jede ${w}. Rille`.replace('1. ', '') : 'Aus'; b.onclick = () => { S[k] = w; zeigeWerte(); neu(); merken(); }; d.append(b); }
+  $('z-' + k).append(d); $('z-' + k).classList.add('ohneregler');
 }
 for (const a of G.ARTEN) { const b = document.createElement('button'); b.dataset.typ = a.id; b.textContent = a.name; b.onclick = () => { if (S.typ === a.id) return; artWechseln(S, a.id); wahl = -1; box.fest = false; zeigeWerte(); neu(); merken(); einpassen = true; }; $('typ').append(b); }
 for (const k in WAHL) $(k).onchange = e => { S[k] = e.target.value; zeigeWerte(); neu(); merken(); };
@@ -104,7 +110,7 @@ function garnZeigen() {
   const g = garnWahl(S), uni = g.farben.length < 2; for (const b of $('wGarne').children) b.setAttribute('aria-pressed', b.dataset.garn === g.id);
   $('wName').textContent = garnName(S); $('wPreis').textContent = `100 % Wolle, 150 g = ca. ${LAUF} m, ab ${de(g.preis, 2)} €`; $('wLink').href = g.url; $('z-wRapport').hidden = $('z-wStart').hidden = $('wInfo').hidden = uni; $('wInfo').textContent = 'Der Hersteller nennt die Länge eines Durchlaufs nicht. 60 m ist ein Schätzwert, am Knäuel nachmessen.';
 }
-for (const k of ['nAlle', 'nRip', 'gAn']) $(k).onchange = e => { S[k] = e.target.checked; zeigeWerte(); neu(); merken(); };
+for (const k of ['nAlle', 'nRip', 'gAn', 'gRing']) $(k).onchange = e => { S[k] = e.target.checked; zeigeWerte(); neu(); merken(); };
 $('w-nr').onchange = e => { S.nArt = e.target.value; zeigeWerte(); neu(); merken(); };
 for (const i of ['fenster', 'strebe']) $(i).onchange = e => { S[i] = e.target.checked; zeigeWerte(); neu(); merken(); };
 
@@ -274,11 +280,12 @@ function rechne() {
   zeichne(); pruefe(); raumNeu?.();
   clearTimeout(rechne.t); rechne.t = setTimeout(umfeldBauen, 160); clearTimeout(rechne.s); rechne.s = setTimeout(stabilRechnen, 320);
 }
-const sch = () => [S.typ, S.anzahl, S.dicke, S.spiel, S.staebe, S.fassung, S.kabel, S.deckH, S.hoehe, S.oL, S.uL, ...G.ARTEN.flatMap(a => (a.eigene || []).map(e => S[e[1]])), S.oD, S.oI, S.oH, S.uD, S.uI, S.uH, S.oForm, S.uForm, S.schraubH, S.schraubT, ...Object.keys(S).filter(k => /^l[A-Z]/.test(k)).map(k => S[k])].join();
-function umfeldBauen() { const k = sch(); if (k === umfeld) return; teile = { ring: G.ring(S), liste: G.art(S).teile(S).map(x => { const mesh = x.netz(), [a, b] = grenzen(mesh); return { ...x, mesh, hoch: b[2] - a[2], breit: Math.max(b[0] - a[0], b[1] - a[1]) }; }), typ: S.typ, loch: G.lochbild(S) }; zeigeLochbild(); umfeld = k; pruefe(); raumUmfeld?.(); }
+const sch = () => [S.typ, S.anzahl, S.dicke, S.spiel, S.staebe, S.fassung, S.kabel, S.deckH, S.hoehe, S.oL, S.uL, S.gRing, S.gRH, S.gT, ...G.ARTEN.flatMap(a => (a.eigene || []).map(e => S[e[1]])), S.oD, S.oI, S.oH, S.uD, S.uI, S.uH, S.oForm, S.uForm, S.schraubH, S.schraubT, ...Object.keys(S).filter(k => /^l[A-Z]/.test(k)).map(k => S[k])].join();
+function umfeldBauen() { const k = sch(); if (k === umfeld) return; teile = { ring: G.ring(S), liste: G.art(S).teile(S).map(x => { const mesh = x.netz(), [a, b] = grenzen(mesh); return { ...x, mesh, hoch: b[2] - a[2], breit: Math.max(b[0] - a[0], b[1] - a[1]) }; }), typ: S.typ, loch: G.lochbild(S), deckNr: G.deckNummern(S) }; zeigeLochbild(); umfeld = k; pruefe(); raumUmfeld?.(); }
 function zeigeLochbild() {
   const l = teile.loch, r = l.ra + 4, sv = $('draufsicht'); sv.setAttribute('viewBox', `${-r} ${-r} ${2 * r} ${2 * r}`);
   sv.innerHTML = `<path d="${l.polys.map(p => 'M' + p.map(q => q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2)).join('L') + 'Z').join('')}" fill="var(--nuss)" fill-rule="evenodd"/>`;
+  const n = G.haengt(S) ? teile.liste[0]?.mesh.nummern : teile.deckNr; if (n?.striche.length) sv.innerHTML += `<path d="${n.striche.map(z => 'M' + z.map(q => q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2)).join('L')).join('')}" fill="none" stroke="#f3d9a4" stroke-width="${G.strichbreite(S, S.gRH)}" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 function pruefe() {
   const K = erg.K, A = G.art(S), hg = A.haengt, H = G.halter(S), x = Math.max(...erg.umriss.map(p => p[0])), sze = A.szene(S), z0 = Math.min(hg ? H.u.v : sze.boden, ...erg.umriss.map(p => p[1])), z1 = Math.max(...erg.umriss.map(p => p[1]), H.o.z + S.oH / 2), bett = bettMass(S), [bx, by, bz] = bett, of = hg ? H.u : H.o;
@@ -297,6 +304,8 @@ function pruefe() {
     if (K.n < S.kerben) ok(false, '', `Nur ${K.n} von ${S.kerben} Rillen passen auf die Kontur.`);
     if (S.rTief < S.kordel) ok(false, '', `Rillen mit ${de(S.rTief, 1)} mm flacher als die Kordel (${de(S.kordel, 1)} mm): Der Faden steht über und rutscht leichter heraus.`);
     if (S.rTief > S.band / 2) ok(false, '', `Rillentiefe ${de(S.rTief, 1)} mm ist mehr als die halbe Rahmenbreite (${de(S.band, 1)} mm). Rahmen breiter oder Rillen flacher machen.`);
+    { const q = [teile.ring, ...(teile.liste || []).map(x => x.mesh)].reduce((a, m) => a + (m?.nummern?.weg || 0), 0) + (teile.deckNr?.weg || 0); if (S.gRing && q) ok(false, '', `${q} Rippennummern haben auf Platte, Ring oder Sockel keinen Platz und fehlen. Schrift kleiner machen.`); }
+    if (erg.nummern?.eng) ok(false, '', `${erg.nummern.eng} gravierte Striche haben keinen Platz und fehlen. Striche kürzen oder den Rahmen verbreitern.`);
     if (erg.nummern?.weg) ok(false, '', `${erg.nummern.weg} gravierte Nummern haben keinen Platz und fehlen. Schrift kleiner machen, weniger Rillen nummerieren oder den Rahmen verbreitern.`);
     ok(!schlupf, 'Faden zieht sich überall in die Rillen.', `${schlupf} Rillen, aus denen der Faden rutschen kann (rot markiert).`);
     ok(!K.stoss, 'Faden läuft frei an den Haltern vorbei.', `${K.stoss} Fäden je Feld stoßen oben oder unten an den Halter.`);
@@ -368,7 +377,7 @@ function stueckliste(l) {
 }
 function hinweise(l) {
   const A = G.art(S), X = S.ex, sr = G.geschraubt(S), schr = ['PLA', 'PETG'].filter(m => X['schrumpf' + m]).map(m => `${m} ${de(X['schrumpf' + m], 2)} %`).join(', ');
-  return `${A.name}${S.pname ? ` „${S.pname}“` : ''}, Stand V${S.stand}\r\n\r\n${l.map(q => `${q.name}: ${q.zahl} x, ${q.mat}, ${X.waende} Wände, ${q.fuell} % Füllung, ${q.lage}, ca. ${de(q.g * q.zahl)} g\r\n`).join('')}Schichthöhe ${de(X.schicht, 2)} mm. Keine Stützen vorgesehen.\r\n${S.gAn && erg.nummern?.zahl ? `Rillennummern sind in die Rippe graviert (${S.gSeite === 'beide' ? 'beide Seiten' : 'Oberseite'}, ${de(S.gT, 1)} mm tief). Mit Wandstift auslegen macht sie besser lesbar.\r\n` : ''}${schr ? `Schrumpfausgleich ist in den Druckdaten schon enthalten: ${schr}. Im Slicer nicht noch einmal einstellen.\r\n` : ''}${X.probe ? 'Passprobe zuerst drucken: 1 bis 5 Kerben am Rand stehen für 0,2 bis 0,6 mm Spiel. Den Wert, der sich gut stecken lässt, im Generator unter „Spiel in Schlitzen“ eintragen.\r\n' : ''}${sr ? `Schrauben je Rippe: oben M3 x ${G.schraube(G.halter(S).o, 6.8)}, unten M3 x ${G.schraube(G.halter(S).u, 8.8)}, zusammen ${2 * S.anzahl} Stück. Von Hand eindrehen, nicht überziehen. Erst schrauben, dann wickeln.\r\n` : ''}\r\nWolle: ${garnName(S)}, 100 % Wolle, ca. ${de(erg.K.laenge)} m, ${erg.K.n} Rillen je Rippe\r\nMuster: ${$('muster').selectedOptions[0].text}\r\n${G.wickelfolge(S, erg.K).kordeln > 1 ? 'Wickeln mit zwei Kordeln: A startet an Rippe 1 oben, B an Rippe 1 unten, rundenweise abwechselnd zur Mitte.' : 'Wickeln mit einer Kordel, Start an Rippe 1 in der obersten Rille.'} Schritt für Schritt in der Wickelhilfe des Generators.\r\nNur straff wickeln, höchstens ${S.zug} g Zug je Faden.\r\n\r\nNur LED, max. ${A.birne.watt} W, Birne Ø ${S.birneD} x ${S.birneL} mm. ${A.hinweise(S)}\r\nVor dem Betrieb von einer Elektrofachkraft ansehen lassen.\r\n\r\nPrüfung im Generator:\r\n${[...$('pruefung').children].map(l => '- ' + l.textContent).join('\r\n')}\r\n`;
+  return `${A.name}${S.pname ? ` „${S.pname}“` : ''}, Stand V${S.stand}\r\n\r\n${l.map(q => `${q.name}: ${q.zahl} x, ${q.mat}, ${X.waende} Wände, ${q.fuell} % Füllung, ${q.lage}, ca. ${de(q.g * q.zahl)} g\r\n`).join('')}Schichthöhe ${de(X.schicht, 2)} mm. Keine Stützen vorgesehen.\r\n${S.gRing ? 'Platte, Ring und Sockel tragen Rippennummern. Alle Teile so zusammenstecken, dass gleiche Nummern übereinander stehen. Rippe 1 ist der Start der Wicklung.\r\n' : ''}${S.gAn && erg.nummern?.zahl ? `Rillennummern sind in die Rippe graviert (${S.gSeite === 'beide' ? 'beide Seiten' : 'Oberseite'}, ${de(S.gT, 1)} mm tief). Mit Wandstift auslegen macht sie besser lesbar.\r\n` : ''}${schr ? `Schrumpfausgleich ist in den Druckdaten schon enthalten: ${schr}. Im Slicer nicht noch einmal einstellen.\r\n` : ''}${X.probe ? 'Passprobe zuerst drucken: 1 bis 5 Kerben am Rand stehen für 0,2 bis 0,6 mm Spiel. Den Wert, der sich gut stecken lässt, im Generator unter „Spiel in Schlitzen“ eintragen.\r\n' : ''}${sr ? `Schrauben je Rippe: oben M3 x ${G.schraube(G.halter(S).o, 6.8)}, unten M3 x ${G.schraube(G.halter(S).u, 8.8)}, zusammen ${2 * S.anzahl} Stück. Von Hand eindrehen, nicht überziehen. Erst schrauben, dann wickeln.\r\n` : ''}\r\nWolle: ${garnName(S)}, 100 % Wolle, ca. ${de(erg.K.laenge)} m, ${erg.K.n} Rillen je Rippe\r\nMuster: ${$('muster').selectedOptions[0].text}\r\n${G.wickelfolge(S, erg.K).kordeln > 1 ? 'Wickeln mit zwei Kordeln: A startet an Rippe 1 oben, B an Rippe 1 unten, rundenweise abwechselnd zur Mitte.' : 'Wickeln mit einer Kordel, Start an Rippe 1 in der obersten Rille.'} Schritt für Schritt in der Wickelhilfe des Generators.\r\nNur straff wickeln, höchstens ${S.zug} g Zug je Faden.\r\n\r\nNur LED, max. ${A.birne.watt} W, Birne Ø ${S.birneD} x ${S.birneL} mm. ${A.hinweise(S)}\r\nVor dem Betrieb von einer Elektrofachkraft ansehen lassen.\r\n\r\nPrüfung im Generator:\r\n${[...$('pruefung').children].map(l => '- ' + l.textContent).join('\r\n')}\r\n`;
 }
 // Maske
 const XK = { format: 'x-format', anordnung: 'x-anordnung' };
@@ -502,7 +511,7 @@ function wickelNeu() {
 }
 function wickelZeigen() {
   const f = W.folge; if (!f) return; const N = f.schritte.length, n = S.anzahl, K = erg.K.n, nr = i => G.rillenNr(S, K, i), j = Math.ceil(W.pos - 1e-9), x = f.schritte[j - 1], kn = f.kordeln > 1, name = i => kn ? `Kordel ${'AB'[i]}` : 'Kordel';
-  $('w-pos').value = j; $('w-z').disabled = $('w-rz').disabled = j < 1; $('w-v').disabled = $('w-rv').disabled = j >= N;
+  $('w-pos').value = j; $('w-proz').textContent = `${j >= N ? 100 : Math.floor(j / Math.max(1, N) * 100)} %`; $('w-z').disabled = $('w-rz').disabled = j < 1; $('w-v').disabled = $('w-rv').disabled = j >= N;
   if (!x) $('w-text').textContent = kn ? `Start: Kordel A an Rippe 1 in Rille ${nr(0)} festmachen, Kordel B an Rippe 1 in Rille ${nr(K - 1)}.` : `Start: Kordel an Rippe 1 in Rille ${nr(0)} festmachen.`;
   else {
     const y = f.schritte[j], w = y && y.kordel === x.kordel ? y : f.schritte.slice(j).find(q => q.kordel === x.kordel);
@@ -538,8 +547,9 @@ $('w-pos').oninput = e => wickelZu(e.target.valueAsNumber);
 $('w-z').onclick = () => wickelZu(Math.ceil(W.pos) - 1); $('w-v').onclick = () => wickelZu(Math.floor(W.pos) + 1);
 $('w-rz').onclick = () => wickelZu((Math.ceil(W.pos / S.anzahl) - 1) * S.anzahl); $('w-rv').onclick = () => wickelZu((Math.floor(W.pos / S.anzahl) + 1) * S.anzahl);
 $('w-spiel').onclick = () => spielen(!W.spielt); $('w-farbe').onchange = () => wickelZeigen();
-for (const i of ['w-nah', 'w-fern']) { try { const v = localStorage.getItem('rippen-' + i); if (v) $(i).value = v; } catch {} $(i).addEventListener(i === 'w-nah' ? 'input' : 'change', () => { $('w-nah').disabled = $('w-fern').value === 'normal'; try { localStorage.setItem('rippen-' + i, $(i).value); } catch {} wickelZeigen(); }); }
-$('w-nah').disabled = $('w-fern').value === 'normal';
+const dick = () => ($('w-dick').valueAsNumber || 100) / 100;      // nur Darstellung, ändert nicht die Kordelstärke
+for (const i of ['w-nah', 'w-fern', 'w-dick']) { try { const v = localStorage.getItem('rippen-' + i); if (v) $(i).value = v; } catch {} $(i).addEventListener(i === 'w-fern' ? 'change' : 'input', () => { $('w-dicktext').textContent = `Fadendicke ${$('w-dick').value} %`; $('w-nah').disabled = $('w-fern').value === 'normal'; try { localStorage.setItem('rippen-' + i, $(i).value); } catch {} wickelZeigen(); }); }
+$('w-nah').disabled = $('w-fern').value === 'normal'; $('w-dicktext').textContent = `Fadendicke ${$('w-dick').value} %`;
 addEventListener('keydown', e => {
   if (!W.an || e.ctrlKey || e.metaKey || /INPUT|SELECT|BUTTON/.test(e.target.tagName) || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape' && W.wahl != null) waehle(null); else if (e.key === 'ArrowRight') $('w-v').click(); else if (e.key === 'ArrowLeft') $('w-z').click(); else if (e.key === ' ') $('w-spiel').click(); else return; e.preventDefault();
@@ -578,10 +588,58 @@ async function raum() {
     garnU.uBand.value?.dispose(); const b = new T.DataTexture(farbband(S), 1024, 1, T.RGBAFormat); b.colorSpace = T.SRGBColorSpace; b.wrapS = T.RepeatWrapping; b.magFilter = T.LinearFilter; b.minFilter = T.LinearMipmapLinearFilter; b.generateMipmaps = true; b.needsUpdate = true; garnU.uBand.value = b;
     garnU.uWdh.value = S.wRapport; male();
   };
+  const tinteGeo = (lagen, breit) => { const v = [], b = breit / 2; for (const [l, z] of lagen) for (const q of l) for (let i = 1; i < q.length; i++) { const [a, c] = [q[i - 1], q[i]], n = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, x = (c[0] - a[0]) / n * b, y = (c[1] - a[1]) / n * b, p = (o, s, e) => [o[0] + e * x * .6 - s * y, o[1] + e * y * .6 + s * x, z]; v.push(...p(a, 1, -1), ...p(a, -1, -1), ...p(c, -1, 1), ...p(a, 1, -1), ...p(c, -1, 1), ...p(c, 1, 1)); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); return g; };
+  let tinten = []; const beschriften = (m, n, z, dick) => { if (!m || !n?.striche.length) return; const x = new T.Mesh(tinteGeo([[n.striche, z - Math.min(S.gT, dick / 4) * .5]], G.strichbreite(S, S.gRH)), hell); m.add(x); tinten.push(x); }, hell = new T.MeshBasicMaterial({ color: '#e9c48f', side: T.DoubleSide });
   let gravur = null; const tinte = new T.MeshBasicMaterial({ color: '#3a2212', side: T.DoubleSide });
   let rippen = [], ring = null, koerper = [], rohr = null, faden = null; const zyl = new T.CylinderGeometry(1, 1, 1, 8, 1).rotateX(Math.PI / 2);
   const an = i => $(i).getAttribute('aria-pressed') === 'true';
-  let ausst = 0; const male = () => { if (!ausst) ausst = requestAnimationFrame(() => { ausst = 0; const tief = (c.target.z - k.position.z) / Math.max(1, k.position.distanceTo(c.target)); unten.intensity = Math.max(0, Math.min(1, tief * 2.5)) * 1.3; unten.position.copy(k.position); unten.target.position.copy(c.target); wand.visible = !W.an && tief < .15; r.render(sz, k); }); };
+  // ---------- Ansichtsarten ----------
+  // Kanten: zweiter Durchgang schreibt Kennung, Tiefe und Normale, ein Vollbild-Shader zieht daraus gleichmäßig feine Linien
+  const STILE = {
+    real: { name: 'Realistisch' }, kante: { name: 'Mit Kanten', linien: true },
+    farbe: { name: 'Flächig', linien: true, flach: true, grund: '#f4eee3' }, strich: { name: 'Strichzeichnung', linien: true, flach: true, weiss: true, grund: '#ffffff' },
+    glas: { name: 'Durchsichtig', linien: true, klar: true, grund: '#e6e9ea' } };
+  let stil = 'real', kante = 1; try { const a = localStorage.getItem('rippen-stil'), b = +localStorage.getItem('rippen-kante'); if (Object.hasOwn(STILE, a)) stil = a; if (b >= .5 && b <= 4) kante = b; } catch {}
+  const kennMat = new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: `
+      attribute vec2 aLage; varying vec3 vN; varying float vT, vId;
+      void main() { vec4 p = vec4(position, 1.); vec3 n = normal;
+        #ifdef USE_INSTANCING
+          p = instanceMatrix * p; vId = 1. + fract(sin(aLage.x * 12.9898 + 1.7) * 43758.5453); n = vec3(0.);
+        #else
+          vId = .1 + .8 * fract(sin(dot(modelMatrix[1].xyz, vec3(12.9898, 78.233, 37.719)) + modelMatrix[3].z * .731) * 437.5453);
+        #endif
+        vN = normalMatrix * n; vec4 m = modelViewMatrix * p; vT = -m.z; gl_Position = projectionMatrix * m; }`,
+    fragmentShader: 'varying vec3 vN; varying float vT, vId; void main() { vec3 n = vId > 1. ? vec3(0.) : normalize(vN); gl_FragColor = vec4(vId, vT, n.xy); }' });
+  const kennung = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+  const linU = { uB: { value: kennung.texture }, uP: { value: new T.Vector2() }, uW: { value: 1 }, uF: { value: 1 }, uD: { value: .3 }, uFarbe: { value: new T.Color('#000') } };
+  const linSz = new T.Scene(), linK = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), linBild = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: linU, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+    vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `uniform sampler2D uB; uniform vec2 uP; uniform float uW, uF, uD; uniform vec3 uFarbe; varying vec2 vU;
+      float tiefe(vec4 a) { return a.x < .05 ? 1e4 : a.y; }
+      float rand(vec2 u) { vec4 c = texture2D(uB, u); float s = 0.;
+        for (int i = 0; i < 2; i++) { vec2 o = (i == 0 ? vec2(uP.x, 0.) : vec2(0., uP.y)) * uW * .5; vec4 a = texture2D(uB, u + o), b = texture2D(uB, u - o);
+          for (int j = 0; j < 2; j++) { vec4 q = j == 0 ? a : b; if (abs(q.x - c.x) > .003) { float t = min(tiefe(q), tiefe(c)); s = max(s, max(q.x, c.x) > 1. ? clamp(uF / t / uW * uD, .12, 1.) : 1.); } else if (c.x > .05 && c.x < 1. && distance(q.zw, c.zw) > .45) s = max(s, .85); }
+          if (c.x > .05 && c.x < 1. && a.x > .05 && b.x > .05 && a.x < 1. && b.x < 1. && abs(a.y + b.y - 2. * c.y) > .005 * c.y) s = 1.; }
+        return s; }
+      void main() { float s = (rand(vU + uP * vec2(-.25, -.25)) + rand(vU + uP * vec2(.25, -.25)) + rand(vU + uP * vec2(-.25, .25)) + rand(vU + uP * vec2(.25, .25))) * .25; if (s < .01) discard; gl_FragColor = vec4(uFarbe, s * .92); }` })); linBild.frustumCulled = false; linSz.add(linBild);
+  const zeichne = () => {
+    if (!STILE[stil].linien) { k.layers.enableAll(); r.render(sz, k); return; }
+    sz.traverse(o => { if (o.isSprite || o.userData.schild) o.layers.set(1); else if (o === boden || o === wand || o.material === tinte || o.material === hell) o.layers.set(2); });
+    const g = sz.background, g2 = r.getDrawingBufferSize(new T.Vector2()), pr = r.getPixelRatio(), f = pr < 2 ? 2 : 1, sch = r.shadowMap.autoUpdate; if (kennung.width !== g2.x * f || kennung.height !== g2.y * f) kennung.setSize(g2.x * f, g2.y * f);
+    linU.uP.value.set(1 / g2.x, 1 / g2.y); linU.uD.value = STILE[stil].weiss ? .3 : .15; linU.uW.value = Math.max(1, kante * pr); linU.uF.value = g2.y / 2 / Math.tan(k.fov * Math.PI / 360) * S.kordel;
+    k.layers.set(0); k.layers.enable(2); r.render(sz, k);
+    r.shadowMap.autoUpdate = false; sz.background = null; sz.overrideMaterial = kennMat; k.layers.set(0); r.setRenderTarget(kennung); r.setClearColor(0, 0); r.clear(); r.render(sz, k); r.setRenderTarget(null); sz.overrideMaterial = null;
+    r.autoClear = false; r.render(linSz, linK); k.layers.set(1); r.render(sz, k); r.autoClear = true; k.layers.enableAll(); sz.background = g; r.shadowMap.autoUpdate = sch;       // Schilder zuletzt, damit keine Linie darüberläuft
+  };
+  const stilSetzen = () => {
+    const t = STILE[stil], frei = !!t.grund; sz.background.set(t.grund || '#2a1a10'); r.toneMapping = t.flach ? T.NoToneMapping : T.ACESFilmicToneMapping; boden.visible = !frei;
+    for (const m of [holz, nuss, glas, km, fas.material, rohr?.material]) if (m) { m.userData.f ??= { c: m.color.getHex(), m: m.metalness }; m.color.setHex(t.weiss ? 0xffffff : m.userData.f.c); m.metalness = t.flach ? 0 : m.userData.f.m; }
+    for (const m of [holz, nuss]) if (m.transparent !== !!t.klar) { m.transparent = !!t.klar; m.opacity = t.klar ? .28 : 1; m.depthWrite = !t.klar; m.needsUpdate = true; }
+    hell.color.set(t.weiss || t.klar ? '#3a2212' : '#e9c48f'); garnU.uAn.value = t.weiss ? 0 : 1;
+    if (t.flach) { him.color.set('#fff'); him.groundColor.set('#fff'); him.intensity = Math.PI; sonne.intensity = lampe.intensity = glas.emissiveIntensity = 0; garn.emissive.set('#000'); } else { him.color.set('#fff4e6'); him.groundColor.set('#6b4a33'); }
+    $('licht').disabled = !!t.flach; $('stil-k').hidden = !t.linien; for (const b of $('stile').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.stil === stil);
+  };
+  let ausst = 0; const male = () => { if (!ausst) ausst = requestAnimationFrame(() => { ausst = 0; const tief = (c.target.z - k.position.z) / Math.max(1, k.position.distanceTo(c.target)); unten.intensity = Math.max(0, Math.min(1, tief * 2.5)) * (STILE[stil].flach ? 0 : 1.3); unten.position.copy(k.position); unten.target.position.copy(c.target); wand.visible = !W.an && !STILE[stil].grund && tief < .15; zeichne(); }); };
   c.addEventListener('change', male);
   // Eigener Mausrad-Zoom: OrbitControls springt bei Browser-Zoom unter 100 % sofort an den Anschlag
   let ziel = 0, lauf = 0; const abstand = () => k.position.distanceTo(c.target);
@@ -613,6 +671,7 @@ async function raum() {
   const spitze = new T.Mesh(new T.SphereGeometry(4.2, 20, 14), new T.MeshBasicMaterial({ color: '#ffd21f' })); spitze.visible = false; sz.add(spitze);
   const nummer = i => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.fillStyle = '#f3d9a4'; x.beginPath(); x.arc(48, 48, 44, 0, 7); x.fill(); x.fillStyle = '#2a1a10'; x.font = '700 56px Barlow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(i + 1, 48, 52); const m = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false })); m.scale.setScalar(24); m.renderOrder = 9; return m; };
   // Rillennummern neben der Rippenkante: aktuelle groß und farbig, dazu eine Skala an beiden Rippen
+  const strichHell = new T.MeshBasicMaterial({ color: '#f8eada', depthTest: false, toneMapped: false }), strichDunkel = new T.MeshBasicMaterial({ color: '#2a1a10', depthTest: false, toneMapped: false });
   const bilder = new Map(), zettel = new T.Group(); let zettelSig = ''; sz.add(zettel);
   const textBild = (text, art) => {
     const key = art + text; if (bilder.has(key)) return bilder.get(key); const c = document.createElement('canvas'), x = c.getContext('2d'), h = 104, f = '700 75px Barlow, sans-serif'; x.font = f; const w = Math.max(h, Math.ceil(x.measureText(text).width) + 42); c.width = w; c.height = h; x.font = f; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -620,7 +679,7 @@ async function raum() {
     x.fillStyle = { von: '#2a1a10', nach: '#fff', wahl: '#fff', spur: '#0c2f57' }[art] || '#f8eada'; x.fillText(text, w / 2, h / 2 + 6); const b = new T.SpriteMaterial({ map: new T.CanvasTexture(c), depthTest: false }); b.userData.w = w / h; b.map.colorSpace = T.SRGBColorSpace; b.toneMapped = false; bilder.set(key, b); return b;
   };
   const nummern = x => {
-    const art = S.nArt, K = erg.K, mm = 2 * k.position.distanceTo(c.target) * Math.tan(k.fov * Math.PI / 360) / Math.max(1, el.clientHeight), stufe = Math.round(Math.log(mm) * 8), px = Math.exp(stufe / 8), gross = S.nPxA * px, sig = [art, x?.rippe, x?.von, x?.nach, x?.ziel, K.n, K.teilung, stufe, S.nJe, S.nPx, S.nPxA, S.nVon, S.nAlle, S.anzahl, W.wahl, W.spur.length].join(); if (sig === zettelSig && zettel.userData.K === K) return; zettelSig = sig; zettel.userData.K = K; zettel.clear(); if (!x || (art === 'aus' && W.wahl == null)) return;
+    const art = S.nArt, K = erg.K, mm = 2 * k.position.distanceTo(c.target) * Math.tan(k.fov * Math.PI / 360) / Math.max(1, el.clientHeight), stufe = Math.round(Math.log(mm) * 8), px = Math.exp(stufe / 8), gross = S.nPxA * px, sig = [art, x?.rippe, x?.von, x?.nach, x?.ziel, K.n, K.teilung, stufe, S.nJe, S.nStr, S.nPx, S.nPxA, S.nVon, S.nAlle, S.anzahl, W.wahl, W.spur.length].join(); if (sig === zettelSig && zettel.userData.K === K) return; zettelSig = sig; zettel.userData.K = K; for (const m of zettel.children) if (m.isInstancedMesh) m.dispose(); zettel.clear(); if (!x || (art === 'aus' && W.wahl == null)) return;
     const setze = (rippe, i, stil, h, ab, text) => { const w = rippe * 2 * Math.PI / S.anzahl, m = textBild(text ?? String(G.rillenNr(S, K.n, i)), stil), q = new T.Sprite(m), r = K.p[i][0] + K.nrm[i][0] * ab; q.scale.set(h * m.userData.w, h, 1); q.position.set(Math.cos(w) * r, Math.sin(w) * r, K.p[i][1] + K.nrm[i][1] * ab); q.renderOrder = stil === 'skala' ? 10 : 12; zettel.add(q); };
     if (W.wahl != null) {                                     // geprüfter Faden: an jeder durchlaufenen Rippe „Rippe/Rille“
       const f = W.folge.schritte, h = Math.max(15, S.nPxA * .8) * px, z = f[W.wahl], rillen = Array.from({ length: S.anzahl }, () => new Set());
@@ -631,8 +690,13 @@ async function raum() {
       });
       setze(z.rippe, z.von, 'wahl', h, h * .95, `${z.rippe + 1}/${G.rillenNr(S, K.n, z.von)}`); setze(z.ziel, z.nach, 'wahl', h, h * .95, `${z.ziel + 1}/${G.rillenNr(S, K.n, z.nach)}`); return;
     }
-    const je = art === 'skala' ? S.nJe : 0, h = S.nPx * px, spalten = Math.min(2, Math.max(1, Math.ceil(h * .8 / (K.teilung * Math.max(1, je))))), takt = Math.max(1, Math.ceil(h * .8 / (K.teilung * Math.max(1, je) * spalten)));      // eng stehende Nummern auf Spalten verteilen
-    if (je) for (const [rippe, akt] of S.nAlle ? Array.from({ length: S.anzahl }, (_, r) => [r, r === x.rippe ? x.von : r === x.ziel ? x.nach : -99]) : [[x.rippe, x.von], [x.ziel, x.nach]]) for (let i = 0; i < K.n; i++) if ((G.rillenNr(S, K.n, i) === 1 || G.rillenNr(S, K.n, i) % (je * takt) === 0) && Math.abs(i - akt) * K.teilung > gross * .75) setze(rippe, i, 'skala', h, h * .8 + (Math.floor(G.rillenNr(S, K.n, i) / (je * takt)) % spalten) * h * 1.35);
+    if (art === 'skala' && (S.nJe || S.nStr)) {
+      const je = S.nJe || 1, h = S.nPx * px, spalten = Math.min(2, Math.max(1, Math.ceil(h * .8 / (K.teilung * je)))), takt = Math.max(1, Math.ceil(h * .8 / (K.teilung * je * spalten))), sj = S.nStr && S.nStr * Math.ceil(4 * px / (K.teilung * S.nStr)), striche = [];      // eng stehende Nummern auf Spalten verteilen
+      for (const [rippe, akt] of S.nAlle ? Array.from({ length: S.anzahl }, (_, r) => [r, r === x.rippe ? x.von : r === x.ziel ? x.nach : -99]) : [[x.rippe, x.von], [x.ziel, x.nach]]) for (let i = 0; i < K.n; i++) {
+        const nr = G.rillenNr(S, K.n, i), m = G.marke(nr, S.nJe && je * takt, sj), nah = Math.abs(i - akt) * K.teilung <= gross * .75; if (m === 'zahl' && !nah) setze(rippe, i, 'skala', h, h * .8 + (Math.floor(nr / (je * takt)) % spalten) * h * 1.35); else if (m && i !== akt) striche.push([rippe * 2 * Math.PI / S.anzahl, i]);
+      }
+      if (striche.length) for (const [mat, dick, rand] of [[strichDunkel, 2.1, 1.1], [strichHell, 1, 0]]) { const m = new T.InstancedMesh(zyl, mat, striche.length); striche.forEach(([w, i], q) => { const ort = ab => { const r = K.p[i][0] + K.nrm[i][0] * ab; return new T.Vector3(Math.cos(w) * r, Math.sin(w) * r, K.p[i][1] + K.nrm[i][1] * ab); }, a = ort((3 - rand) * px), b = ort(3 * px + h * .55 + rand * px); legD.copy(b).sub(a); const l = legD.length(); legO.position.copy(a).addScaledVector(legD, .5); legO.quaternion.setFromUnitVectors(legZ, legD.divideScalar(l)); legO.scale.set(dick * px, dick * px, l); legO.updateMatrix(); m.setMatrixAt(q, legO.matrix); }); m.userData.schild = true; m.frustumCulled = false; m.renderOrder = rand ? 8 : 9; zettel.add(m); }
+    }
     setze(x.rippe, x.von, 'von', gross, gross * .95); setze(x.ziel, x.nach, 'nach', gross, gross * .95);
   };
   c.addEventListener('change', () => { if (W.an && W.folge) { const f = W.folge.schritte; nummern(f[Math.ceil(W.pos - 1e-9) - 1] || f[0]); } });
@@ -662,7 +726,7 @@ async function raum() {
   };
   const breiteSetzen = (i, w) => { const m = wick.instanceMatrix.array, o = i * 16; for (let q = 0; q < 6; q++) m[o + (q < 3 ? q : q + 1)] = grund[o + (q < 3 ? q : q + 1)] * w; if (!w) for (let q = 8; q < 11; q++) m[o + q] = 0; else for (let q = 8; q < 11; q++) m[o + q] = grund[o + q]; };     // Fadenstärke je Stück ändern
   const staerke = i => W.wahl == null ? null : i === W.wahl ? 2.2 : W.spur.includes(i) ? 1.5 : .28;
-  const setzeTeil = (i, teil) => { const [a, b] = lagen[i], z = new T.Vector3(0, 0, 1), o = new T.Object3D(), d = b.clone().sub(a), l = d.length(); o.position.copy(a).addScaledVector(d, teil / 2); o.quaternion.setFromUnitVectors(z, d.clone().divideScalar(l)); const u = i === Math.ceil(W.pos) - 1 ? staerke(i) ?? 1.9 : 1; o.scale.set(S.kordel / 2 * u, S.kordel / 2 * u, Math.max(.01, l * teil)); o.updateMatrix(); wick.setMatrixAt(i, o.matrix); return a.clone().addScaledVector(d, teil); };
+  const setzeTeil = (i, teil) => { const [a, b] = lagen[i], z = new T.Vector3(0, 0, 1), o = new T.Object3D(), d = b.clone().sub(a), l = d.length(); o.position.copy(a).addScaledVector(d, teil / 2); o.quaternion.setFromUnitVectors(z, d.clone().divideScalar(l)); const u = i === Math.ceil(W.pos) - 1 ? (staerke(i) ?? 1.9) * dick() : dick(); o.scale.set(S.kordel / 2 * u, S.kordel / 2 * u, Math.max(.01, l * teil)); o.updateMatrix(); wick.setMatrixAt(i, o.matrix); return a.clone().addScaledVector(d, teil); };
   W.zeige = () => {
     if (!wick || !W.an) return; const f = W.folge.schritte, j = Math.ceil(W.pos - 1e-9), art = $('w-farbe').value, akt = f[j - 1], teil = j ? W.pos - (j - 1) : 0;
     wickU.uAn.value = art === 'wolle' && W.wahl == null ? 1 : 0; wick.count = j; const alt = wick.userData.teil; if (alt >= 0 && alt < lagen.length && alt !== j - 1) setzeTeil(alt, 1);
@@ -670,8 +734,8 @@ async function raum() {
     const nah = Math.max(0, $('w-nah').valueAsNumber || 0), fern = $('w-fern').value, da = j ? f[j - 1].gesamt - (1 - teil) * (f[j - 1].gesamt - (f[j - 2]?.gesamt || 0)) : 0;
     const breite = i => W.wahl != null ? (fern === 'weg' && staerke(i) < 1 ? 0 : staerke(i)) : i === j - 1 ? 1.9 : fern === 'normal' || da - f[i].gesamt <= nah ? 1 : fern === 'duenn' ? .28 : 0;
     const farbe = i => { const x = f[i]; return W.wahl != null ? (i === W.wahl ? FARBE.wahl : W.spur.includes(i) ? FARBE.spur : FARBE.garn) : art === 'wolle' ? WEISS : art === 'kordel' ? (x.kordel ? FARBE.b : FARBE.a) : art === 'erste' ? (x.runde === 1 ? FARBE.rot : FARBE.garn) : x.runde === akt.runde ? FARBE.rot : FARBE.garn; };
-    for (let i = 0; i < j - 1; i++) breiteSetzen(i, breite(i)); for (let i = 0; i < j; i++) wick.setColorAt(i, farbe(i));
-    innen.userData.teile.forEach(([i, a, b], q) => { legen(innen, q, a, b, i < j ? Math.min(1.35, breite(i)) : 0); if (i < j) innen.setColorAt(q, farbe(i)); }); innen.instanceMatrix.needsUpdate = true; if (innen.instanceColor) innen.instanceColor.needsUpdate = true;
+    const dk = dick(); spitze.scale.setScalar(Math.max(.6, Math.min(1.6, dk))); for (let i = 0; i < j - 1; i++) breiteSetzen(i, breite(i) * dk); for (let i = 0; i < j; i++) wick.setColorAt(i, farbe(i));
+    innen.userData.teile.forEach(([i, a, b], q) => { legen(innen, q, a, b, i < j ? Math.min(1.35, breite(i)) * dk : 0); if (i < j) innen.setColorAt(q, farbe(i)); }); innen.instanceMatrix.needsUpdate = true; if (innen.instanceColor) innen.instanceColor.needsUpdate = true;
     wick.instanceColor.needsUpdate = wick.instanceMatrix.needsUpdate = true;
     spitze.visible = !!j && !an('einzeln') && W.wahl == null; schilderZeigen(); nummern(akt || f[0]);
     if (an('w-folgt') && W.wahl == null) { const w0 = Math.PI * 2 / S.anzahl, x = akt || f[0], ziel = (x.rippe + (W.spielt ? .3 + .4 * teil : .5)) * w0; dreheZu(ziel); }
@@ -688,17 +752,17 @@ async function raum() {
   };
   $('w-mehr').open = innerWidth > 640;                            // am Handy eingeklappt, damit die Lampe Platz hat
   $('w-mehr').addEventListener('toggle', () => { if (W.an) { versatz(); rahmen(); male(); } });
-  $('binden').onclick = () => { W.an = !W.an; $('faeden').disabled = W.an; $('binden').setAttribute('aria-pressed', W.an); $('hilfe').hidden = !W.an; if (W.an) { if (an('einzeln')) $('einzeln').setAttribute('aria-pressed', false); if (an('licht')) $('licht').setAttribute('aria-pressed', false); W.sig = W.sig || ''; wickelNeu(); wickBauen(); } else { spielen(false); wickBauen(); } versatz(); wand.visible = !W.an; if (W.an) { vorher = [k.position.clone(), c.target.clone()]; rahmen(); } else if (vorher) { k.position.copy(vorher[0]); c.target.copy(vorher[1]); c.update(); } sicht(); wickelZeigen(); };
+  $('binden').onclick = () => { W.an = !W.an; $('faeden').disabled = W.an; $('binden').setAttribute('aria-pressed', W.an); $('hilfe').hidden = !W.an; if (W.an) { $('stil').setAttribute('aria-pressed', false); $('stile').hidden = true; if (an('einzeln')) $('einzeln').setAttribute('aria-pressed', false); if (an('licht')) $('licht').setAttribute('aria-pressed', false); W.sig = W.sig || ''; wickelNeu(); wickBauen(); } else { spielen(false); wickBauen(); } versatz(); wand.visible = !W.an; if (W.an) { vorher = [k.position.clone(), c.target.clone()]; rahmen(); } else if (vorher) { k.position.copy(vorher[0]); c.target.copy(vorher[1]); c.update(); } sicht(); wickelZeigen(); };
   const sicht = () => {
     $('r-info').hidden = !an('infos') || W.an;
     const e = an('einzeln'), l = an('licht') && !e; if (ring) ring.visible = !e; if (teile.typ === S.typ) G.art(S).teile(S).forEach((q, i) => koerper[i]?.position.setZ(q.z)); for (const q of koerper) q.visible = !e; if (rohr) rohr.visible = !e; birne.visible = !e; kabel.visible = !e && !!G.art(S).szene(S).pendel;
     { const A = G.art(S), h = A.haengt, H = G.halter(S), rm = H.o.z, m = birneFormen(), z = h ? rm + 2.5 : G.deck(S); birne.scale.z = h ? -1 : 1; birne.position.z = z; lampe.position.z = z + (h ? -m : m); lampe.shadow.camera.near = S.birneD * .55; kabel.position.z = rm; boden.position.z = A.szene(S).boden - .5; wand.position.z = A.szene(S).boden + 1400; if (ring) { const q = h ? H.u : H.o; ring.position.z = q.z - q.d / 2; } } if (faden) faden.visible = an('faeden') && !e && !W.an; if (wick) wick.visible = innen.visible = W.an && !e; if (fadenInnen) fadenInnen.visible = an('faeden') && !e && !W.an; schilderZeigen(); zettel.visible = W.an && !e; spitze.visible = W.an && !e && W.pos > 0 && W.wahl == null; rippen.forEach((x, i) => x.visible = !e || !i);
-    lampe.intensity = l ? 900 : 0; glas.emissiveIntensity = l ? 2.2 : 0; him.intensity = l ? (rohr ? 1.5 : .95) : 1.5; sonne.intensity = l ? .75 : 2; garn.emissive.set(l ? '#5a3c1c' : '#000'); male();
+    lampe.intensity = l ? 900 : 0; glas.emissiveIntensity = l ? 2.2 : 0; him.intensity = l ? (rohr ? 1.5 : .95) : 1.5; sonne.intensity = l ? .75 : 2; garn.emissive.set(l ? '#5a3c1c' : '#000'); stilSetzen(); male();
   };
   raumNeu = () => {
     const g = geo(erg.mesh); rippen[0]?.geometry.dispose(); rippen.forEach(x => sz.remove(x)); rippen = [];
     // Gravierte Nummern dunkel auslegen, damit sie in der Ansicht lesbar sind
-    gravur?.dispose(); gravur = null; if (erg.nummern?.zahl) { const v = [], b = G.strichbreite(S) / 2, d = Math.min(S.gT, S.dicke / 4); for (const [l, z] of [[erg.nummern.oben, S.dicke - d * .5], ...(S.gSeite === 'beide' ? [[erg.nummern.unten, d * .5]] : [])]) for (const q of l) for (let i = 1; i < q.length; i++) { const [a, c] = [q[i - 1], q[i]], n = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, x = (c[0] - a[0]) / n * b, y = (c[1] - a[1]) / n * b, p = (o, s, e) => [o[0] + e * x * .6 - s * y, o[1] + e * y * .6 + s * x, z]; v.push(...p(a, 1, -1), ...p(a, -1, -1), ...p(c, -1, 1), ...p(a, 1, -1), ...p(c, -1, 1), ...p(c, 1, 1)); } gravur = new T.BufferGeometry(); gravur.setAttribute('position', new T.Float32BufferAttribute(v, 3)); }
+    gravur?.dispose(); gravur = null; if (erg.nummern?.zahl) { const d = Math.min(S.gT, S.dicke / 4); gravur = tinteGeo([[erg.nummern.oben, S.dicke - d * .5], ...(S.gSeite === 'beide' ? [[erg.nummern.unten, d * .5]] : [])], G.strichbreite(S)); }
     for (let i = 0; i < S.anzahl; i++) { const m = new T.Mesh(g, holz), h = new T.Group(); if (gravur) m.add(new T.Mesh(gravur, tinte)); m.rotation.x = Math.PI / 2; m.position.y = S.dicke / 2; m.castShadow = m.receiveShadow = true; h.add(m); h.geometry = g; h.rotation.z = i * 2 * Math.PI / S.anzahl; sz.add(h); rippen.push(h); }
     for (const m of [faden, fadenInnen]) if (m) { sz.remove(m); m.geometry.dispose(); m.dispose(); } fadenInnen = null;
     const K = erg.K; faden = new T.InstancedMesh(zyl, garn, Math.max(1, K.n * S.anzahl)); faden.castShadow = true; const o = new T.Object3D(), a = new T.Vector3(), b = new T.Vector3(), z = new T.Vector3(0, 0, 1), q = new T.Matrix4(); let w = 0;
@@ -710,6 +774,7 @@ async function raum() {
     for (const m of [ring, rohr, ...koerper]) if (m) { sz.remove(m); m.geometry.dispose(); } rohr = null; ring = new T.Mesh(geo(teile.ring), nuss);
     koerper = teile.liste.map(q => { const m = new T.Mesh(geo(q.mesh), q.mat === 'PLA' ? holz : nuss); m.position.set(0, q.y || 0, q.z); return m; });
     const ro = G.art(S).szene(S).rohr; if (ro) { rohr = new T.Mesh(new T.CylinderGeometry(ro.d / 2, ro.d / 2, ro.z1 - ro.z0, 40), new T.MeshStandardMaterial({ color: '#d6b36a', metalness: .35, roughness: .4 })); rohr.rotation.x = Math.PI / 2; rohr.position.z = (ro.z0 + ro.z1) / 2; }
+    for (const x of tinten) x.geometry.dispose(); tinten = []; { const H = G.halter(S), d = (G.haengt(S) ? H.u : H.o).d; beschriften(ring, teile.ring.nummern, d, d); if (G.haengt(S)) beschriften(koerper[0], teile.liste[0].mesh.nummern, S.oH, S.oH); else beschriften(koerper[0], teile.deckNr, G.deck(S), S.uH); }
     for (const m of [ring, rohr, ...koerper]) if (m) { m.castShadow = m.receiveShadow = true; sz.add(m); } sicht(); if (einpassen) raumEinpassen();
   };
   // Lampe ins Bild rücken: ganz oder nur der Schirm
@@ -719,10 +784,10 @@ async function raum() {
     c.maxDistance = Math.max(2200, d * 1.8); c.target.set(0, 0, (unten + oben) / 2); k.position.set(r.x * d * .93, r.y * d * .93, c.target.z + d * (sc.rohr && ganz ? .2 : .37)); c.update(); male();
   };
   if (innerWidth <= 640) $('infos').setAttribute('aria-pressed', false);      // am Handy verdeckt die Infobox zu viel
-  // Feste Blickrichtungen, Abstand und Mittelpunkt bleiben
-  const BLICK = { schraeg: [.34, -.87, .37], vorn: [0, -1, 0], hinten: [0, 1, 0], links: [-1, 0, 0], rechts: [1, 0, 0], oben: [0, -.001, 1], unten: [0, -.001, -1] };
-  $('blick').onchange = e => { const b = BLICK[e.target.value]; e.target.value = ''; if (!b) return; if (W.an && an('w-folgt')) $('w-folgt').setAttribute('aria-pressed', false); cancelAnimationFrame(lauf); lauf = 0; const d = abstand(); k.position.copy(c.target).add(new T.Vector3(...b).normalize().multiplyScalar(d)); c.update(); male(); };
   $('infos').onclick = () => { $('infos').setAttribute('aria-pressed', !an('infos')); sicht(); };
+  $('stile').prepend(...Object.entries(STILE).map(([i, t]) => { const b = document.createElement('button'); b.textContent = t.name; b.dataset.stil = i; b.onclick = () => { stil = i; try { localStorage.setItem('rippen-stil', i); } catch {} sicht(); }; return b; }));
+  $('kante').value = kante; $('kante').oninput = () => { kante = $('kante').valueAsNumber; try { localStorage.setItem('rippen-kante', kante); } catch {} male(); };
+  const stilAuf = a => { $('stil').setAttribute('aria-pressed', a); $('stile').hidden = !a; }; stilAuf(false); $('stil').onclick = () => stilAuf(!an('stil'));
   $('ganz').onclick = () => { $('ganz').setAttribute('aria-pressed', !an('ganz')); raumEinpassen(); };
   for (const i of ['licht', 'einzeln', 'faeden']) $(i).onclick = () => { $(i).setAttribute('aria-pressed', !an(i)); sicht(); };
   // Lampe über dem Bedienfeld der Wickelhilfe zeigen

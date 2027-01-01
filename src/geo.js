@@ -131,21 +131,51 @@ export const radiusBei = (a, z) => {
 
 // ---------- Gravierte Nummern ----------
 export const rillenNr = (s, n, i) => s.nVon === 'unten' ? n - i : i + 1;      // Anzeigenummer der Rille mit Index i
+// Was steht an Rille nr? Zahl (Rille 1 immer), Strich oder nichts. 0 schaltet ab.
+export const marke = (nr, zahl, strich) => zahl && (nr === 1 || nr % zahl === 0) ? 'zahl' : strich && nr % strich === 0 ? 'strich' : '';
 // Ziffern als Linienzüge in einem Feld 0,6 breit und 1 hoch
 const ZIFFERN = [[[[.3, 0], [.1, .08], [0, .28], [0, .72], [.1, .92], [.3, 1], [.5, .92], [.6, .72], [.6, .28], [.5, .08], [.3, 0]]], [[[.08, .78], [.34, 1], [.34, 0]]], [[[.02, .78], [.12, .94], [.3, 1], [.5, .92], [.57, .74], [.5, .55], [0, 0], [.6, 0]]], [[[.02, .9], [.28, 1], [.5, .92], [.56, .75], [.48, .58], [.24, .53], [.5, .47], [.6, .27], [.5, .07], [.28, 0], [0, .1]]], [[[.44, 0], [.44, 1], [0, .3], [.6, .3]]], [[[.54, 1], [.1, 1], [.05, .55], [.3, .62], [.52, .53], [.6, .32], [.5, .09], [.27, 0], [0, .09]]], [[[.5, .98], [.22, .82], [.03, .5], [.02, .26], [.12, .06], [.3, 0], [.5, .07], [.6, .28], [.5, .5], [.3, .57], [.1, .48], [.02, .3]]], [[[0, 1], [.6, 1], [.22, 0]]], [[[.3, .54], [.1, .63], [.05, .8], [.13, .95], [.3, 1], [.47, .95], [.55, .8], [.5, .63], [.3, .54], [.08, .44], [0, .25], [.1, .06], [.3, 0], [.5, .06], [.6, .25], [.52, .44], [.3, .54]]], [[[.58, .7], [.5, .5], [.3, .43], [.1, .5], [0, .72], [.1, .93], [.3, 1], [.48, .94], [.58, .74], [.57, .5], [.38, .18], [.1, .02]]]];
-export const strichbreite = s => Math.max(.5, s.gH * .14);
+export const strichbreite = (s, h = s.gH) => Math.max(.5, h * .14);
+const tiefe = (s, d) => Math.min(s.gT, d / 4);
 // Linienzüge aller Nummern, die auf den Steg unter den Rillen passen; unten = Ansicht von der Rückseite
 function nummernStriche(s, K, netto) {
-  const h = s.gH, b = strichbreite(s), oben = [], unten = [], belegt = []; let weg = 0, zahl = 0;
+  const h = s.gH, b = strichbreite(s), oben = [], unten = [], belegt = [], ohne = new Set(); let weg = 0, zahl = 0;
   for (let i = 0; i < K.n; i++) {
-    const nr = rillenNr(s, K.n, i); if (nr !== 1 && nr % s.gJe) continue; const z = String(nr), w = (z.length * .6 + (z.length - 1) * .24) * h, [nx, nz] = K.nrm[i], ab = s.rTief + .9 + (w + b) / 2, c = [K.p[i][0] - nx * ab, K.p[i][1] - nz * ab];
+    const nr = rillenNr(s, K.n, i); if (marke(nr, s.gJe, 0) !== 'zahl') continue; const z = String(nr), w = (z.length * .6 + (z.length - 1) * .24) * h, [nx, nz] = K.nrm[i], ab = s.rTief + .9 + (w + b) / 2, c = [K.p[i][0] - nx * ab, K.p[i][1] - nz * ab];
     const lage = (rx, ry, ux, uy) => (x, y) => [c[0] + rx * x + ux * y, c[1] + ry * x + uy * y], feld = lage(nx, nz, -nz, nx), m = .5, B = (w + b) / 2 + m, H = (h + b) / 2 + Math.min(m, .2), r = poly([feld(-B, -H), feld(B, -H), feld(B, H), feld(-B, H)]);
-    if (t(r.intersect(netto)).area() < r.area() - .05 || belegt.slice(-3).some(x => t(x.intersect(r)).area() > .05)) { weg++; continue; } zahl++; belegt.push(r);
+    if (t(r.intersect(netto)).area() < r.area() - .05 || belegt.slice(-3).some(x => t(x.r.intersect(r)).area() > .05)) { weg++; ohne.add(i); continue; } zahl++; belegt.push({ i, r });
     for (const [ziel, f] of [[oben, nx >= 0 ? [nx, nz] : [-nx, -nz]], [unten, nx <= 0 ? [nx, nz] : [-nx, -nz]]]) { const u = ziel === oben ? [-f[1], f[0]] : [f[1], -f[0]], q = lage(f[0], f[1], u[0], u[1]); [...z].forEach((d, j) => ZIFFERN[+d].forEach(l => ziel.push(l.map(([x, y]) => q((x + j * .84) * h - w / 2, (y - .5) * h))))); }
   }
-  return { oben, unten, weg, zahl };
+  let eng = 0; if (s.gStr) for (let i = 0; i < K.n; i++) {          // Striche dazwischen, auch dort, wo eine Zahl keinen Platz hatte
+    const nr = rillenNr(s, K.n, i), m = marke(nr, s.gJe, s.gStr); if (!m || (m === 'zahl' && !ohne.has(i))) continue; const [nx, nz] = K.nrm[i], a = s.rTief + .9 + b / 2, p = d => [K.p[i][0] - nx * d, K.p[i][1] - nz * d]; let ok = false;
+    for (const L of [s.gSL, s.gSL * .6]) { const e = a + Math.max(.2, L - b), q = b / 2 + .3, A = p(a - b / 2), E = p(e + q), r = poly([[A[0] + nz * q, A[1] - nx * q], [E[0] + nz * q, E[1] - nx * q], [E[0] - nz * q, E[1] + nx * q], [A[0] - nz * q, A[1] + nx * q]]);
+      if (t(r.intersect(netto)).area() < r.area() - .05 || belegt.some(x => Math.abs(x.i - i) < 6 && t(x.r.intersect(r)).area() > .05)) continue; for (const l of [oben, unten]) l.push([p(a), p(e)]); ok = true; zahl++; break; }
+    if (!ok) eng++;
+  }
+  return { oben, unten, weg, zahl, eng };
 }
 const strichFlaeche = (l, b) => { const q = []; for (const z of l) for (let i = 1; i < z.length; i++) { const [a, c] = [z[i - 1], z[i]], d = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, x = -(c[1] - a[1]) / d * .01, y = (c[0] - a[0]) / d * .01; q.push([[a[0] - x, a[1] - y], [c[0] - x, c[1] - y], [c[0] + x, c[1] + y], [a[0] + x, a[1] + y]]); } return t(t(t(new CS(q, 'NonZero')).offset(b / 2 - .01, 'Round', 2, 16)).simplify(.01)); };
+
+// Rippennummern auf Platte, Ring und Sockeldeck: neben jedem Schlitz, an der ersten Stelle, an der sie ganz auf Material liegen
+function rippenNummern(s, h, flaeche) {
+  const H = s.gRH, b = strichbreite(s, H), striche = []; let weg = 0;
+  for (let i = 0; i < s.anzahl; i++) {
+    const t0 = String(i + 1), w = (t0.length * .6 + (t0.length - 1) * .24) * H, a = i * 2 * Math.PI / s.anzahl, c = Math.cos(a), si = Math.sin(a), halb = (s.dicke + s.spiel) / 2, m = .45; let ok = null;
+    for (const [lang, hoch, quer] of [[w, H, false], [H, w, true]]) for (const seite of [1, -1]) for (const ab of [1.1, 2.5, 4.5]) for (let r = h.ra - 1 - (hoch + b) / 2; r > h.ra - 22 && !ok; r -= 1) {
+      const y = seite * (halb + ab + (lang + b) / 2), L = (lang + b) / 2 + m, R = (hoch + b) / 2 + m, feld = poly([[r - R, y - L], [r + R, y - L], [r + R, y + L], [r - R, y + L]].map(([p, q]) => [p * c - q * si, p * si + q * c]));
+      if (t(feld.intersect(flaeche)).area() > feld.area() - .03) ok = [r * c - y * si, r * si + y * c, quer];
+    }
+    if (!ok) { weg++; continue; } const [x, y, quer] = ok, u = quer ? [-si, c] : [-c, -si], f = [u[1], -u[0]];              // von außen lesbar, Fuß der Ziffer zeigt zum Rand
+    [...t0].forEach((d, j) => ZIFFERN[+d].forEach(l => striche.push(l.map(([p, q]) => { const g = (p + j * .84) * H - w / 2, v = (q - .5) * H; return [x + f[0] * g + u[0] * v, y + f[1] * g + u[1] * v]; }))));
+  }
+  return { striche, weg };
+}
+// Scheibe der Dicke d mit eingravierten Nummern auf der Oberseite
+function graviert(s, h, flaeche) {
+  const n = s.gRing ? rippenNummern(s, h, flaeche) : { striche: [], weg: 0 }, d = tiefe(s, h.d); let k = t(flaeche.extrude(h.d)); if (n.striche.length) k = t(k.subtract(t(t(strichFlaeche(n.striche, strichbreite(s, s.gRH)).extrude(d + 1)).translate(0, 0, h.d - d)))); return { ...netz(k), nummern: n };
+}
+const deckFlaeche = (s, H, lu) => { const c = t(t(CS.circle(H.ra, 160)).subtract(t(CS.union([t(CS.circle(s.fassung / 2, 96)), ...schlitze(s, H)])))); return lu ? t(c.subtract(lu)) : c; };
+export function deckNummern(s) { try { const H = halter(s).u; return s.gRing && !haengt(s) ? rippenNummern(s, H, deckFlaeche(s, H, lueftung(s, H, t(CS.circle(H.ra, 160))).flaeche)) : { striche: [], weg: 0 }; } finally { raeumen(); } }
 
 // ---------- Rippe ----------
 export function rippe(s) {
@@ -239,7 +269,7 @@ export function rippe(s) {
   }
   let nummern = null;
   if (s.gAn && K.n) {
-    nummern = nummernStriche(s, K, netto); const b = strichbreite(s), d = Math.min(s.gT, s.dicke / 4), weg = [];
+    nummern = nummernStriche(s, K, netto); const b = strichbreite(s), d = tiefe(s, s.dicke), weg = [];
     if (nummern.oben.length) { weg.push(t(t(strichFlaeche(nummern.oben, b).extrude(d + 1)).translate(0, 0, s.dicke - d))); if (s.gSeite === 'beide') weg.push(t(t(strichFlaeche(nummern.unten, b).extrude(d + 1)).translate(0, 0, -1))); flach = t(flach.subtract(t(M.Manifold.union(weg)))); }
   }
   const mesh = netz(flach);
@@ -414,11 +444,11 @@ function schlitze(s, h) {
 }
 export function platte(s) {              // Halteplatte der Hängelampe: trägt Fassung und Rippen
   const { o } = halter(s), A = scheibe2d(s, o, o.ra - 11), l = lueftung(s, o, A).flaeche, weg = [t(CS.circle(s.fassung / 2, 96)), ...schlitze(s, o)]; if (l) weg.push(l);
-  const e = netz(t(t(t(A.subtract(t(CS.union(weg)))).simplify(.01)).extrude(o.d))); raeumen(); return e;
+  const e = graviert(s, o, t(t(A.subtract(t(CS.union(weg)))).simplify(.01))); raeumen(); return e;
 }
 export function ring(s) {                // offener Ring: Tischlampe oben, Hängelampe unten
   const H = halter(s), h = haengt(s) ? H.u : H.o;
-  const e = netz(t(t(scheibe2d(s, h, Math.max(h.ri + 9, h.nut + 2)).subtract(t(CS.union([t(CS.circle(h.ri, 128)), ...schlitze(s, h)])))).extrude(h.d))); raeumen(); return e;
+  const e = graviert(s, h, t(scheibe2d(s, h, Math.max(h.ri + 9, h.nut + 2)).subtract(t(CS.union([t(CS.circle(h.ri, 128)), ...schlitze(s, h)]))))); raeumen(); return e;
 }
 // ---------- Baukasten für eigene Teile der Lampenarten ----------
 // bauen(k => ...) liefert ein fertiges Netz. k enthält die Werkzeuge, Zwischenkörper werden automatisch freigegeben.
@@ -438,7 +468,8 @@ const KASTEN = {
   deck(s) {
     const H = halter(s).u, D = deck(s), b = s.dicke + s.spiel, l = [], lu = lueftung(s, H, t(CS.circle(H.ra, 160))).flaeche;
     l.push(...KASTEN.ring(KASTEN.quader(H.nut - .2, H.nut + 60, -b / 2, b / 2, D - s.uH - 12, D + 3), s.anzahl), KASTEN.zylinder(s.fassung, D - s.uH - 7, D + 8));
-    if (lu) l.push(t(t(lu.extrude(s.uH + 15)).translate(0, 0, D - s.uH - 7))); if (geschraubt(s)) l.push(...KASTEN.ring(KASTEN.zylinder(3.6, D - s.uH - 7, D + 8, H.m3), s.anzahl)); return l;
+    if (lu) l.push(t(t(lu.extrude(s.uH + 15)).translate(0, 0, D - s.uH - 7))); if (geschraubt(s)) l.push(...KASTEN.ring(KASTEN.zylinder(3.6, D - s.uH - 7, D + 8, H.m3), s.anzahl));
+    if (s.gRing) { const n = rippenNummern(s, H, deckFlaeche(s, H, lu)), d = tiefe(s, s.uH); if (n.striche.length) l.push(t(t(strichFlaeche(n.striche, strichbreite(s, s.gRH)).extrude(d + 1)).translate(0, 0, D - d))); } return l;
   },
   // Deck auf die eingestellte Dicke bringen (die Körper sind mit 5 mm gezeichnet)
   decke: s => s.uH > 5 ? [KASTEN.zylinder(2 * halter(s).u.ra - 4, deck(s) - s.uH, deck(s) - .5)] : [],
