@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8"><title>Rippen-Generator V12</title>
-<meta name="claude:search" content="Generator für die Rippe einer Fadenlampe zum 3D-Drucken. Form aus Vorlagen wählen, Punkte ziehen oder freihand skizzieren, Anzahl, Maße und Fadenmuster einstellen, 3D-Vorschau mit Licht. Als Tischlampe, kleine Tischlampe, Hängelampe oder Standleuchte. Exportiert STL, DXF und Projektdatei. Parametrischer Lampen-Konfigurator, string art lamp generator.">
+<html lang="de"><head><meta charset="utf-8"><title>Rippen-Generator V13</title>
+<meta name="claude:search" content="Generator für die Rippe einer Fadenlampe zum 3D-Drucken. Form aus Vorlagen wählen, Punkte ziehen oder freihand skizzieren, Anzahl, Maße und Fadenmuster einstellen, 3D-Vorschau mit Licht. Assistent für neue Projekte. Als Tischlampe, kleine Tischlampe, Hängelampe oder Standleuchte. Exportiert STL, 3MF, fertige Druckplatten, DXF, Stückliste und Projektdatei. Parametrischer Lampen-Konfigurator, string art lamp generator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="./schrift.css">
 <style>
@@ -32,13 +32,13 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 300px}
 #raum .leiste{position:absolute;left:0;top:0;z-index:1}
 #raum button{background:#3b271a;color:#f8eada;border-color:#6b4a33}#hilfe{position:absolute;left:0;right:0;bottom:0;z-index:1;background:#1f130bf0;color:#f8eada;padding:10px 12px 12px}#hilfe p{margin:0}#w-text{font-size:18px;font-weight:600;line-height:1.3}#w-info{font-size:14px;color:#d8c3ab;margin-top:2px!important}#w-pos{width:100%;height:30px;margin:4px 0;accent-color:#f3d9a4}#w-alt{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:8px;font-size:15px}#w-alt select,#w-alt input{min-height:40px;background:#3b271a;color:#f8eada;border:1px solid #6b4a33;border-radius:7px;padding:0 8px}#w-alt input{width:66px}#w-alt input:disabled{opacity:.4}#w-knopf{display:flex;flex-wrap:wrap;gap:6px}#w-knopf select{background:#3b271a;color:#f8eada;border-color:#6b4a33}#w-knopf button{padding:0 14px}#raum button[aria-pressed=true]{background:#f3d9a4;color:#2a1a10;border-color:#f3d9a4}
 #lade{position:absolute;inset:0;display:grid;place-items:center;color:#f8eada}
-@media(min-width:641px){main{height:calc(100dvh - 63px);grid-template-rows:minmax(0,1fr)}#sicht{min-height:0}aside{overflow-y:auto}}
+@media(min-width:641px){main{height:calc(100dvh - 63px);grid-template-rows:minmax(0,1fr)}#sicht{min-height:0}aside{min-height:0}#rubriken{flex:1 1 0;overflow-y:auto;min-height:0}#rub-pruef{flex:0 1 auto;max-height:44%;overflow-y:auto;border-top:2px solid var(--linie)}#rub-pruef>summary{position:sticky;top:0;background:var(--bg)}}
 @media(min-width:1180px){#sicht{grid-template:minmax(0,1fr)/1fr 1fr}main{grid-template-columns:minmax(0,1fr) 330px}}
 @media(max-width:640px){h1{font-size:21px}header h1{width:100%}#p-name{width:100%;max-width:none}#p-name:empty{display:none}main,#sicht{display:block}#zeichnung{height:62vw;min-height:300px;flex:none}#raum{height:88vw}#raum:has(#hilfe:not([hidden])){height:150vw}}
 </style>
-<header><h1>Rippen-Generator V12</h1><span id="p-name" role="status"></span>
+<header><h1>Rippen-Generator V13</h1><span id="p-name" role="status"></span>
 <button id="zurueck" title="Rückgängig (Strg+Z)" aria-label="Rückgängig">↶</button><button id="vor" title="Wiederholen (Strg+Y)" aria-label="Wiederholen">↷</button>
-<button id="p-auf">Projekte</button><button id="p-sichern" title="Speichern (Strg+S)">Speichern</button>
+<button id="p-neuproj">Neues Projekt</button><button id="p-auf">Projekte</button><button id="p-sichern" title="Speichern (Strg+S)">Speichern</button>
 <button id="export" class="voll">Exportieren</button></header>
 <main><div id="sicht">
 <section id="editor" aria-label="Form zeichnen">
@@ -50,49 +50,66 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 300px}
 <section id="raum" aria-label="3D-Vorschau"><div class="leiste"><button id="licht" aria-pressed="true">Licht</button><button id="einzeln" aria-pressed="false">Nur Rippe</button><button id="faeden" aria-pressed="true">Faden</button><button id="binden" aria-pressed="false">Wickelhilfe</button><button id="ganz" aria-pressed="true" hidden>Ganze Lampe</button></div><div id="hilfe" hidden><p id="w-text" aria-live="polite"></p><p id="w-info"></p><input type="range" id="w-pos" min="0" max="1" step="1" value="0" aria-label="Wickelschritt"><div id="w-knopf"><button id="w-rz" aria-label="Eine Runde zurück" title="Runde zurück">«</button><button id="w-z" aria-label="Ein Schritt zurück" title="Schritt zurück (Pfeil links)">‹</button><button id="w-spiel" title="Abspielen (Leertaste)">Abspielen</button><button id="w-v" aria-label="Ein Schritt vor" title="Schritt vor (Pfeil rechts)">›</button><button id="w-rv" aria-label="Eine Runde vor" title="Runde vor">»</button><select id="w-tempo" aria-label="Tempo"><option value="1.2">Langsam</option><option value="4" selected>Normal</option><option value="24">Schnell</option></select><select id="w-farbe" aria-label="Farbe"><option value="runde">Aktuelle Runde rot</option><option value="erste">Erste Runde rot</option><option value="kordel">Kordeln farbig</option></select><button id="w-folgt" aria-pressed="true">Mitdrehen</button></div><div id="w-alt"><label for="w-fern">Ältere Fäden</label><select id="w-fern"><option value="duenn">dünn</option><option value="weg">unsichtbar</option><option value="normal">normal</option></select><label for="w-nah">ab</label><input type="number" id="w-nah" min="0" max="200" step="0.1" value="0.5"><span>m Kordel zurück</span></div></div><div id="lade">3D wird geladen …</div></section>
 </div>
 <style>
-aside{border-left:1px solid var(--linie);padding:14px 16px 28px}
-aside h2{margin:22px 0 10px}aside h2:first-child{margin-top:0}
+aside{border-left:1px solid var(--linie);display:flex;flex-direction:column}
+#rubkopf{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 16px}#rubkopf button{min-height:36px;font-size:14px}
+.rub{border-top:1px solid var(--linie)}.rub>summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 16px;cursor:pointer;list-style:none}.rub>summary::-webkit-details-marker{display:none}
+.rub>summary::before{content:"";flex:none;width:8px;height:8px;border:solid var(--leise);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}.rub[open]>summary::before{transform:rotate(45deg)}
+.rub>summary:hover{background:var(--blatt)}.rub>summary b{font-weight:600;flex:none}.rub>summary span{margin-left:auto;color:var(--leise);font-size:14px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rub>summary span.rot{color:var(--rot);font-weight:600}
+.rub>div{padding:4px 16px 16px}.rub h3{font-size:15px;font-weight:600;margin:14px 0 8px;color:var(--leise)}
+.dreier{display:flex;gap:6px;margin-bottom:10px}.dreier button{flex:1;padding:0 6px}#g-bett{width:100%;margin-bottom:10px}
 #typ{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #draufsicht{display:block;width:100%;height:230px;background:var(--blatt);border-radius:7px;margin-bottom:10px}[hidden]{display:none!important}
-#vorlagen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-#vorlagen button{padding:5px 2px 4px;font-size:13px;line-height:1.1;height:auto}
-#vorlagen svg{display:block;width:100%;height:38px;margin-bottom:3px}#vorlagen path{fill:var(--holz);stroke:var(--nuss);stroke-width:2;vector-effect:non-scaling-stroke}
+#vorlagen,.vorlagen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}
+#vorlagen button,.vorlagen button{padding:5px 2px 4px;font-size:13px;line-height:1.1;height:auto}
+#vorlagen svg,.vorlagen svg{display:block;width:100%;height:38px;margin-bottom:3px}#vorlagen path,.vorlagen path{fill:var(--holz);stroke:var(--nuss);stroke-width:2;vector-effect:non-scaling-stroke}
 .r{display:grid;grid-template-columns:1fr 84px;gap:0 10px;align-items:center;margin-bottom:6px}
 .r label{font-size:15px}.r span{color:var(--leise);font-size:14px}
 .r input[type=number]{min-height:36px;width:100%;border:1px solid var(--linie);background:var(--feld);border-radius:6px;padding:0 6px;text-align:right}
 .r input[type=range]{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--akz)}
-.w{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;font-size:15px}.w select{max-width:170px}
+.w{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;font-size:15px}.w select{max-width:190px}
 .w input{width:22px;height:22px;accent-color:var(--akz)}label.w{min-height:44px;margin:0}
 #pruefung{list-style:none;margin:0;padding:0;font-size:15px}#pruefung li{padding:7px 0;border-top:1px solid var(--linie)}#pruefung li.nein{color:var(--rot);font-weight:600}
 #werte{display:grid;grid-template-columns:1fr auto;gap:3px 12px;margin:0 0 12px;font-size:15px}#werte dd{margin:0;text-align:right;font-weight:600}
 @media(max-width:640px){aside{border-left:0}#vorlagen{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:480px){#vorlagen{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style>
-<aside aria-label="Einstellungen">
-<h2>Bauart</h2><div id="typ"></div>
-<h2>Vorlage</h2><div id="vorlagen"></div>
-<h2>Form</h2><div id="r-form"></div><label class="w">Fenster im Rahmen <input type="checkbox" id="fenster"></label><label class="w">Strebe innen <input type="checkbox" id="strebe"></label>
-<h2>Lampe</h2><div id="r-lampe"></div>
-<h2 id="h-mast" hidden></h2><div id="r-mast"></div>
-<h2 id="h-o">Ring oben</h2><div class="w"><label for="oForm">Kontur</label><select id="oForm"><option value="rund">Rund</option><option value="eckig">Eckig</option><option value="stern">Stern</option></select></div><div id="r-o"></div>
-<h2 id="h-u">Sockel</h2><div id="z-uForm"><div class="w"><label for="uForm">Kontur</label><select id="uForm"><option value="rund">Rund</option><option value="eckig">Eckig</option><option value="stern">Stern</option></select></div></div><div id="r-u"></div>
-<h2 id="h-l">Lüftung</h2>
-<svg id="draufsicht" role="img" aria-label="Lochbild von oben"></svg>
+<aside aria-label="Einstellungen"><div id="rubriken">
+<div id="rubkopf"><h2>Einstellungen</h2><button id="alle" type="button">Alle zuklappen</button></div>
+<details class="rub" id="rub-art"><summary><b>Lampenart</b><span id="k-art"></span></summary><div><div id="typ"></div></div></details>
+<details class="rub" id="rub-form" open><summary><b>Form</b><span id="k-form"></span></summary><div><div id="vorlagen"></div><div id="r-form"></div></div></details>
+<details class="rub" id="rub-groesse" open><summary><b>Größe</b><span id="k-groesse"></span></summary><div><div class="dreier"><button data-f="0.9" type="button">10 % kleiner</button><button data-f="1.1" type="button">10 % größer</button></div><button id="g-bett" type="button" hidden>Auf Druckbett verkleinern</button><div id="r-gesamt"></div><h3>Einzelmaße</h3><div id="r-fein"></div></div></details>
+<details class="rub" id="rub-rippe"><summary><b>Rippen</b><span id="k-rippe"></span></summary><div><div id="r-rippe"></div><label class="w">Fenster im Rahmen <input type="checkbox" id="fenster"></label><label class="w">Strebe innen <input type="checkbox" id="strebe"></label></div></details>
+<details class="rub" id="rub-o"><summary><b id="h-o">Ring oben</b><span id="k-o"></span></summary><div><div class="w"><label for="oForm">Kontur</label><select id="oForm"><option value="rund">Rund</option><option value="eckig">Eckig</option><option value="stern">Stern</option></select></div><div id="r-o"></div></div></details>
+<details class="rub" id="rub-u"><summary><b id="h-u">Sockel</b><span id="k-u"></span></summary><div><div id="z-uForm"><div class="w"><label for="uForm">Kontur</label><select id="uForm"><option value="rund">Rund</option><option value="eckig">Eckig</option><option value="stern">Stern</option></select></div></div><div id="r-u"></div><div id="r-sockel"></div></div></details>
+<details class="rub" id="rub-mast"><summary><b id="h-mast">Rohr und Fuß</b><span id="k-mast"></span></summary><div><div id="r-mast"></div></div></details>
+<details class="rub" id="rub-luft"><summary><b id="h-l">Lüftung</b><span id="k-luft"></span></summary><div><svg id="draufsicht" role="img" aria-label="Lochbild von oben"></svg>
 <div class="w"><label for="lForm">Lochform</label><select id="lForm"></select></div>
 <div id="lueft"><div class="w"><label for="lMass">Lochmaß</label><select id="lMass"><option value="breite">Lochbreite fest</option><option value="steg">Stege fest</option></select></div>
 <label class="w" id="z-lGleich">Alle Stege gleich <input type="checkbox" id="lGleich"></label><div id="r-l0"></div><div id="r-l1"></div>
 <div class="w"><label for="lTeilung">Teilung</label><select id="lTeilung"><option value="gleich">Gleichmäßig</option><option value="grad">Nach Grad</option><option value="feld">Je Rippenfeld</option></select></div><div id="r-l2"></div>
 <div class="w" id="z-lEinheit"><label for="lEinheit">Abstand im Paket in</label><select id="lEinheit"><option value="grad">Grad</option><option value="mm">mm</option></select></div><div id="r-l3"></div>
-<label class="w" id="z-lVersetzt">Reihen versetzt <input type="checkbox" id="lVersetzt"></label></div>
-<h2>Faden</h2><div id="r-faden"></div>
-<div class="w"><label for="muster">Muster</label><select id="muster"><option value="kreuz">Gekreuzt</option><option value="parallel">Parallel</option><option value="versetzt">Versetzt</option></select></div><div id="r-versatz"></div>
-<h2>Passung</h2><label class="w">Schrauben M3 an den Rippen <input type="checkbox" id="schrauben"></label><div id="r-pass"></div>
-<div class="w"><label for="bett">Druckbett</label><select id="bett"><option value="250x220">CORE One, 250 × 220</option><option value="250x210">MK4, 250 × 210</option><option value="256x256">Bambu A1/P1, 256 × 256</option><option value="180x180">Mini, 180 × 180</option></select></div>
-<h2>Prüfung</h2><dl id="werte"></dl><ul id="pruefung" aria-live="polite"></ul><button id="stark" class="voll" hidden>Automatisch verstärken</button><p id="stark-info" role="status"></p>
+<label class="w" id="z-lVersetzt">Reihen versetzt <input type="checkbox" id="lVersetzt"></label></div></div></details>
+<details class="rub" id="rub-birne"><summary><b>Birne und Kabel</b><span id="k-birne"></span></summary><div><div class="w"><label for="birne">Leuchtmittel</label><select id="birne"></select></div><div id="r-birne"></div></div></details>
+<details class="rub" id="rub-faden"><summary><b>Faden und Kerben</b><span id="k-faden"></span></summary><div><div class="w"><label for="muster">Muster</label><select id="muster"><option value="kreuz">Gekreuzt</option><option value="parallel">Parallel</option><option value="versetzt">Versetzt</option></select></div><div id="r-versatz"></div><div id="r-faden"></div><h3>Kerbenform</h3><div id="r-kerbe"></div></div></details>
+<details class="rub" id="rub-pass"><summary><b>Passung, Schrauben</b><span id="k-pass"></span></summary><div><label class="w">Schrauben M3 an den Rippen <input type="checkbox" id="schrauben"></label><div id="r-pass"></div></div></details>
+<details class="rub" id="rub-druck"><summary><b>Drucker</b><span id="k-druck"></span></summary><div><div class="w"><label for="bett">Druckbett</label><select id="bett"></select></div><div id="r-bett"></div></div></details>
+</div>
+<details class="rub" id="rub-pruef"><summary><b>Prüfung</b><span id="k-pruef"></span></summary><div><dl id="werte"></dl><ul id="pruefung" aria-live="polite"></ul><button id="stark" class="voll" hidden>Automatisch verstärken</button><p id="stark-info" role="status"></p></div></details>
 </aside></main>
 <style>
 dialog{border:0;border-radius:12px;padding:20px;width:min(460px,calc(100vw - 24px));background:var(--bg);color:var(--ink)}dialog::backdrop{background:#1a0f08a6}
-dialog p{margin:8px 0 14px;font-size:15px}dialog .liste{display:grid;gap:8px}dialog .liste button{text-align:left}#meldung{min-height:22px;color:var(--akz);font-weight:600}
+dialog p{margin:8px 0 14px;font-size:15px}
+.maske{padding:0;max-height:calc(100dvh - 24px);overflow:hidden}.maske[open]{display:flex;flex-direction:column}#dlg{width:min(640px,calc(100vw - 24px))}#neu{width:min(1060px,calc(100vw - 24px));height:min(760px,calc(100dvh - 24px))}
+.mkopf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px}.mkopf h2{margin-right:auto;font-size:22px}.mmitte{overflow-y:auto;flex:1 1 auto;min-height:0}.mmitte p{color:var(--leise);font-size:14px;margin:4px 0 8px}.mmitte .r{grid-template-columns:1fr 110px}
+.mfuss{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--linie)}.mfuss>div{flex:1 1 220px}.mfuss p{margin:0}#meldung{color:var(--akz);font-weight:600}
+#x-tab{width:100%;border-collapse:collapse;font-size:15px}#x-tab th{text-align:left;font-weight:500;color:var(--leise);font-size:14px;padding:4px 6px 4px 0}#x-tab td{border-top:1px solid var(--linie);padding:5px 6px 5px 0}#x-tab label{display:flex;align-items:center;gap:8px;min-height:40px}#x-tab input[type=checkbox]{width:20px;height:20px;accent-color:var(--akz);flex:none}#x-tab input[type=number]{width:66px;min-height:36px;border:1px solid var(--linie);background:var(--feld);border-radius:6px;padding:0 6px;text-align:right}#x-tab td:nth-child(n+4),#x-tab th:nth-child(n+4),#x-summe{text-align:right;white-space:nowrap}#x-tab tfoot{font-weight:600}#x-tab .aus td:nth-child(n+2){opacity:.4}
+.w input[type=text],.a-name input{width:auto;height:auto;min-height:44px;border:1px solid var(--linie);border-radius:7px;background:var(--feld);padding:0 12px;flex:0 1 240px}
+#a-schritte{display:flex;list-style:none;margin:0;padding:0 16px;gap:4px;border-bottom:1px solid var(--linie)}#a-schritte button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:0 12px}#a-schritte button[aria-current]{border-color:var(--akz);font-weight:600}
+#a-mitte{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px)}#a-links{overflow-y:auto;padding:14px 16px}#a-links h3{display:none}#a-rechts{background:var(--blatt);display:flex;flex-direction:column;align-items:center;padding:14px;min-height:0}#a-bild{flex:1 1 0;min-height:0;width:100%}#a-bild svg{width:100%;height:100%;display:block}#a-rechts p{margin:8px 0 0}
+.karten{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}.karten button{height:auto;padding:12px 8px;display:grid;gap:3px;justify-items:center;line-height:1.25}.karten svg{width:100%;height:190px;background:var(--blatt);border-radius:6px;margin-bottom:6px}.karten button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:inset 0 0 0 2px var(--akz)}.karten small,.a-frei small{font-size:14px;color:var(--leise)}
+#a-inhalt .vorlagen svg{height:58px}#a-inhalt .vorlagen button{font-size:15px;padding:8px 4px}.a-frei{width:100%;display:grid;height:auto;padding:10px 14px;text-align:left;margin-bottom:14px}.a-frei[aria-pressed=true] small{color:inherit}.a-regler{display:grid;grid-template-columns:1fr auto;margin-bottom:8px}.a-regler input{grid-column:1/-1;width:100%;height:30px;accent-color:var(--akz)}.a-regler output{font-weight:600}
+#a-inhalt .w select{max-width:none;width:min(260px,62%)}#a-inhalt .r{grid-template-columns:1fr 120px;min-height:44px}#a-inhalt .r input{min-height:42px}#a-ein{width:100%;margin:4px 0 10px}.a-name{display:grid;gap:4px;margin-top:10px}
+@media(max-width:760px){#neu{height:calc(100dvh - 24px)}#a-mitte{display:block;overflow-y:auto}#a-links{overflow:visible}#a-rechts{position:sticky;top:0;z-index:1;height:190px;padding:8px}#a-mitte{display:flex;flex-direction:column}#a-rechts{order:-1;flex:none}.karten{grid-template-columns:1fr 1fr}.karten svg{height:130px}#x-tab th:nth-child(2),#x-tab td:nth-child(2){display:none}#x-tab input[type=number]{width:54px}}
 </style>
 <style>
 #pd{width:min(620px,calc(100vw - 24px))}#p-form{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#p-form input{flex:1 1 200px;min-height:44px;border:1px solid var(--linie);border-radius:7px;background:var(--feld);padding:0 12px}
@@ -105,10 +122,17 @@ dialog p{margin:8px 0 14px;font-size:15px}dialog .liste{display:grid;gap:8px}dia
 <form id="p-form"><input id="p-feld" maxlength="60" aria-label="Projektname" placeholder="Projektname" autocomplete="off"><button class="voll" id="p-ok">Speichern</button><button type="button" id="p-neu">Als neue Version</button></form>
 <p id="p-meld" role="status"></p><ul id="p-liste"></ul>
 <div id="p-unten"><button type="button" id="p-leer">Neues Projekt</button><button type="button" id="laden">Aus Datei laden</button><button type="button" id="p-datei">Als Datei sichern</button><button type="button" id="p-zu">Schließen</button></div><input id="datei" type="file" accept=".json" hidden></dialog>
-<dialog id="dlg" aria-labelledby="dt"><h2 id="dt">Exportieren</h2>
-<p>Alle Teile liegen schon in Druckrichtung. Rippe <b id="ex-n"></b>-mal drucken. <span id="ex-t">Sockel</span> in PETG, Rest in PLA.</p>
-<div class="liste"><button class="voll" data-x="zip">Alles als ZIP (STL, DXF, Projekt)</button><button data-x="rippe">Rippe (STL)</button><button data-x="ring">Kronenring (STL)</button><button data-x="json">Projektdatei zum Weiterarbeiten (JSON)</button></div>
-<p id="ex-warn"></p><p id="meldung" role="status"></p><button id="zu">Schließen</button></dialog>
+<dialog id="dlg" class="maske" aria-labelledby="dt"><div class="mkopf"><h2 id="dt">Exportieren</h2><button id="zu" type="button">Schließen</button></div>
+<div class="mmitte">
+<details class="rub" open><summary><b>Teile</b><span id="k-x-teile"></span></summary><div><table id="x-tab"><thead><tr><th>Teil</th><th>Material</th><th>Füllung %</th><th>Gewicht</th><th>Kosten</th></tr></thead><tbody id="x-teile"></tbody><tfoot><tr><td>Ausgewählt</td><td></td><td colspan="3" id="x-summe"></td></tr></tfoot></table></div></details>
+<details class="rub" open><summary><b>Format und Anordnung</b><span id="k-x-format"></span></summary><div><div class="w"><label for="x-format">Dateiformat</label><select id="x-format"><option value="stl">STL</option><option value="3mf">3MF (mit Maßeinheit)</option></select></div><div class="w"><label for="x-anordnung">Anordnung</label><select id="x-anordnung"><option value="einzeln">Jedes Teil einzeln</option><option value="platten">Fertige Druckplatten</option></select></div><p>Druckplatten: Die Rippen werden passend zum eingestellten Druckbett ineinander verschachtelt.</p><div class="r" id="z-x-abstand"><label for="x-abstand">Abstand der Teile <span>mm</span></label><input type="number" id="x-abstand" min="2" max="20" step="1"></div></div></details>
+<details class="rub"><summary><b>Druckwerte und Kosten</b><span id="k-x-druck"></span></summary><div><div class="r" id="z-x-waende"><label for="x-waende">Wände <span></span></label><input type="number" id="x-waende" min="2" max="8" step="1"></div><div class="r" id="z-x-schicht"><label for="x-schicht">Schichthöhe <span>mm</span></label><input type="number" id="x-schicht" min="0.05" max="0.4" step="0.05"></div><div class="r" id="z-x-preisPLA"><label for="x-preisPLA">Preis PLA <span>€/kg</span></label><input type="number" id="x-preisPLA" min="0" max="200" step="1"></div><div class="r" id="z-x-preisPETG"><label for="x-preisPETG">Preis PETG <span>€/kg</span></label><input type="number" id="x-preisPETG" min="0" max="200" step="1"></div><p>Gehen in Gewicht, Kosten, Stückliste und Hinweise ein. Im Slicer musst du Wände, Füllung und Schichthöhe selbst einstellen.</p></div></details>
+<details class="rub"><summary><b>Maßhaltigkeit</b><span id="k-x-genau"></span></summary><div><div class="r" id="z-x-schrumpfPLA"><label for="x-schrumpfPLA">Schrumpfausgleich PLA <span>%</span></label><input type="number" id="x-schrumpfPLA" min="0" max="3" step="0.05"></div><div class="r" id="z-x-schrumpfPETG"><label for="x-schrumpfPETG">Schrumpfausgleich PETG <span>%</span></label><input type="number" id="x-schrumpfPETG" min="0" max="3" step="0.05"></div><label class="w">Passprobe mitliefern <input type="checkbox" id="x-probe"></label><p>Kleines Teststück mit fünf Spielmaßen von 0,2 bis 0,6 mm. Vor den großen Teilen drucken.</p></div></details>
+<details class="rub"><summary><b>Zusätzliche Dateien</b><span id="k-x-mehr"></span></summary><div><label class="w">Rippenumriss (DXF) <input type="checkbox" id="x-dxf"></label><label class="w">Stückliste mit Zukauf (CSV für Excel) <input type="checkbox" id="x-csv"></label><label class="w">Druck- und Montagehinweise (TXT) <input type="checkbox" id="x-txt"></label><label class="w">Projektdatei zum Weiterarbeiten (JSON) <input type="checkbox" id="x-json"></label><div class="w"><label for="x-name">Dateiname</label><input type="text" id="x-name" maxlength="50" autocomplete="off"></div></div></details>
+</div><div class="mfuss"><div><p id="ex-warn" class="rot"></p><p id="meldung" role="status"></p></div><button id="x-standard" type="button">Zurücksetzen</button><button id="x-los" class="voll" type="button">Exportieren</button></div></dialog>
+<dialog id="neu" class="maske" aria-labelledby="neu-t"><div class="mkopf"><h2 id="neu-t">Neues Projekt</h2><button id="a-letztes" type="button">Weiter mit letztem Stand</button><button id="a-projekte" type="button">Projekt öffnen</button></div>
+<ol id="a-schritte"></ol><div id="a-mitte"><div id="a-links"><h3 id="a-titel"></h3><div id="a-inhalt"></div></div><div id="a-rechts"><div id="a-bild"></div><p id="a-passt" role="status"></p></div></div>
+<div class="mfuss"><button id="a-zurueck" type="button">Zurück</button><button id="a-weiter" class="voll" type="button">Weiter</button></div></dialog>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <script type="module" src="./app.js"></script>
 </body></html>

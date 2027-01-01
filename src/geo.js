@@ -20,13 +20,14 @@ export const innen = s => art(s).innen;                    // Innenkante, ab der
 const klemm = (x, a, b) => Math.min(b, Math.max(a, x));
 // Maße der Halter: o = oben (Ring oder Platte), u = unten (Sockeldeck oder Ring). ra Außenradius, ri Öffnung, d Dicke, z Mitte
 export function halter(s) {
-  const o = { ra: s.oD / 2, d: s.oH, z: deck(s) + s.hoehe + s.oL }, u = haengt(s) ? { ra: s.uD / 2, d: s.uH, z: deck(s) - 2.5 + s.uL } : { ra: s.uD / 2, d: 5, z: deck(s) - 2.5 };
+  const o = { ra: s.oD / 2, d: s.oH, z: deck(s) + s.hoehe + s.oL }, u = haengt(s) ? { ra: s.uD / 2, d: s.uH, z: deck(s) - 2.5 + s.uL } : { ra: s.uD / 2, d: s.uH, z: deck(s) - s.uH / 2 };
   o.ri = klemm(s.oI / 2, 15, o.ra - 21); u.ri = klemm(s.uI / 2, 15, u.ra - 21);
   o.form = s.oForm; u.form = s.uForm;
   for (const h of [o, u]) { h.x = h.ra - 20; h.nut = h.ra - 10; h.hub = h.ra + 6; h.m3 = h.ra - 15; }   // Innenkante, Schlitzgrund, Außenkante, Schraube
   o.v = o.z - o.d / 2 - 16; o.b = o.z + o.d / 2 + 7; u.v = u.z - u.d / 2 - 9; u.b = u.z + u.d / 2 + 16;     // Block von..bis
   return { o, u, dr: u.ra - 74 };                                                                        // dr: Sockel breiter/schmaler
 }
+export const birne = s => ({ ...art(s).birne, d: s.birneD, l: s.birneL });       // eingestelltes Leuchtmittel
 export const ringMitte = s => halter(s).o.z;
 export const schraube = (h, lippe) => [16, 20, 25, 30].find(l => l >= lippe + h.d + 5.8) || 30;
 export const haengt = s => art(s).haengt;                  // Platte mit Fassung oben statt Deck unten
@@ -144,8 +145,8 @@ export function rippe(s) {
   // Freihalten: Lampeninneres, Sockel, Tischfläche
   form = t(form.subtract(poly([[-400, -500], [u.x, -500], [u.x, u.b], [o.x, o.v], [o.x, 900], [-400, 900]])));
   if (!haengt(s)) {
-    const k = A0.koerper(s).filter(p => p[1] < D0 - 17), e = k[k.length - 1];
-    form = t(form.subtract(poly([[0, D0 - 17], [u.ra + 3.6, D0 - 17], ...k.map(p => [p[0] + 1.6, p[1]]), [e[0] + 1.6, e[1] - (A0.frei ? 0 : 20)], [0, e[1] - (A0.frei ? 0 : 20)]])));
+    const k = A0.koerper(s).filter(p => p[1] < D0 - s.uH - 12), e = k[k.length - 1];
+    form = t(form.subtract(poly([[0, D0 - s.uH - 12], [u.ra + 3.6, D0 - s.uH - 12], ...k.map(p => [p[0] + 1.6, p[1]]), [e[0] + 1.6, e[1] - (A0.frei ? 0 : 20)], [0, e[1] - (A0.frei ? 0 : 20)]])));
     if (!A0.frei) form = t(form.subtract(poly(rechteck(-400, -500, 900, 2))));       // Tischfläche
   }
   if (geschraubt(s)) form = t(form.subtract(t(poly(rechteck(-400, oben, o.x + 9.5, 900)).add(poly(rechteck(-400, -500, u.x + 9.5, unten))))));   // Platz für den Schraubendreher
@@ -197,7 +198,7 @@ export function rippe(s) {
     netto = B; minus.length = 0;
   }
   for (const h of [u, o]) minus.push(poly(rechteck(h.x - 10, h.z - (h.d + s.spiel) / 2, h.nut, h.z + (h.d + s.spiel) / 2)));
-  const kb = s.kordel + .7, kt = s.kordel + 1.1, r = kb / 2;
+  const kb = s.kordel + s.kBreit, kt = s.kordel + s.kTief, r = kb / 2;
   K.p.forEach((q, i) => {
     const [nx, nz] = K.nrm[i], g = [];
     for (let j = 0; j <= 8; j++) { const w = Math.PI * j / 8, a = -(kt - r) - r * Math.sin(w), b = r * Math.cos(w); g.push([q[0] + nx * a - nz * b, q[1] + nz * a + nx * b]); }
@@ -235,12 +236,12 @@ function kerben(s, C, xs, xh) {
   ende(); if (!best || bl < 40) return null;
   const S = [0]; for (let i = 1; i < best.length; i++) S.push(S[i - 1] + Math.hypot(best[i][0] - best[i - 1][0], best[i][1] - best[i - 1][1]));
   const an = d => { d = Math.max(0, Math.min(bl, d)); let i = 1; while (i < S.length - 1 && S[i] < d) i++; const f = (d - S[i - 1]) / (S[i] - S[i - 1] || 1); return [best[i - 1][0] + (best[i][0] - best[i - 1][0]) * f, best[i - 1][1] + (best[i][1] - best[i - 1][1]) * f]; };
-  const rand = 5, min = s.kordel + .7 + 1.2, N = Math.max(2, Math.min(s.kerben, Math.floor((bl - 2 * rand) / min) + 1)), g = (bl - 2 * rand) / (N - 1), p = [], nrm = [];
+  const rand = s.kRand, min = s.kordel + s.kBreit + 1.2, N = Math.max(2, Math.min(s.kerben, Math.floor((bl - 2 * rand) / min) + 1)), g = (bl - 2 * rand) / (N - 1), p = [], nrm = [];
   for (let i = 0; i < N; i++) {
     const d = rand + i * g, a = an(d - 1.2), b = an(d + 1.2), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     p.push(an(d)); nrm.push([-(b[1] - a[1]) / l, (b[0] - a[0]) / l]);
   }
-  const tief = s.kordel + 1.1 - s.kordel / 2;                     // Lage der Kordelmitte
+  const tief = s.kTief + s.kordel / 2;                     // Lage der Kordelmitte
   const F = p.map((q, i) => [q[0] - nrm[i][0] * tief, q[1] - nrm[i][1] * tief]);
   const k = { n: N, p, nrm, xs, teilung: g, F };
   k.nach = i => s.muster === 'kreuz' ? N - 1 - i : s.muster === 'parallel' ? i : (i + Math.round(s.versatz / 100 * N)) % N;
@@ -279,7 +280,7 @@ export function fadenlast(s, k) {         // Kraft je Kerbe bei 1 N Fadenzug: [x
   return k.F.map((a, i) => { let x = 0, z = 0; for (const j of [k.nach(i), k.von(i)]) { const b = k.F[j], d = [b[0] * c - a[0], b[0] * si, b[1] - a[1]], l = Math.hypot(...d); x += d[0] / l; z += d[2] / l; } return [a[0], a[1], x, z]; });
 }
 function kollision(s, k) {
-  let n = 0; const { o, u } = halter(s), rm = o.z, D0 = deck(s), lb = art(s).birne.l, koerper = haengt(s) ? null : art(s).koerper(s); k.minR = 999;
+  let n = 0; const { o, u } = halter(s), rm = o.z, D0 = deck(s), lb = s.birneL, koerper = haengt(s) ? null : art(s).koerper(s); k.minR = 999;
   for (let i = 0; i < k.n; i++) {
     const [a, b] = feld(s, k, i); let hit = false;
     for (let j = 0; j <= 60; j++) {
@@ -295,7 +296,7 @@ function netz(m) {
   if (m.status && m.status() !== 'NoError' && m.status()?.value) throw Error('Netzfehler');
   const g = m.getMesh(), v = new Float32Array(g.numVert * 3);
   for (let i = 0; i < g.numVert; i++) for (let j = 0; j < 3; j++) v[i * 3 + j] = g.vertProperties[i * g.numProp + j];
-  return { v, i: new Uint32Array(g.triVerts), vol: m.volume() };
+  return { v, i: new Uint32Array(g.triVerts), vol: m.volume(), haut: m.surfaceArea() };
 }
 
 // ---------- Halter ----------
@@ -409,9 +410,11 @@ const KASTEN = {
   // Deck ausarbeiten: Rippenschlitze, Fassung, Lüftung, Schrauben. Gehört in jede Art mit Fassung unten.
   deck(s) {
     const H = halter(s).u, D = deck(s), b = s.dicke + s.spiel, l = [], lu = lueftung(s, H, t(CS.circle(H.ra, 160))).flaeche;
-    l.push(...KASTEN.ring(KASTEN.quader(H.nut - .2, H.nut + 60, -b / 2, b / 2, D - 17, D + 3), s.anzahl), KASTEN.zylinder(s.fassung, D - 12, D + 8));
-    if (lu) l.push(t(t(lu.extrude(20)).translate(0, 0, D - 12))); if (geschraubt(s)) l.push(...KASTEN.ring(KASTEN.zylinder(3.6, D - 12, D + 8, H.m3), s.anzahl)); return l;
+    l.push(...KASTEN.ring(KASTEN.quader(H.nut - .2, H.nut + 60, -b / 2, b / 2, D - s.uH - 12, D + 3), s.anzahl), KASTEN.zylinder(s.fassung, D - s.uH - 7, D + 8));
+    if (lu) l.push(t(t(lu.extrude(s.uH + 15)).translate(0, 0, D - s.uH - 7))); if (geschraubt(s)) l.push(...KASTEN.ring(KASTEN.zylinder(3.6, D - s.uH - 7, D + 8, H.m3), s.anzahl)); return l;
   },
+  // Deck auf die eingestellte Dicke bringen (die Körper sind mit 5 mm gezeichnet)
+  decke: s => s.uH > 5 ? [KASTEN.zylinder(2 * halter(s).u.ra - 4, deck(s) - s.uH, deck(s) - .5)] : [],
   // Kabeldurchführung durch eine Wand hinten (+y) mit verrundeten Mündungen; ya außen, yi innen
   kabel(kd, ya, yi, R = 1.5) {
     const scheibe = (y0, y1, d) => t(t(t(t(CS.square([kd - 5, 2 * (kd + 1) - 5], true)).offset(2.5 + d, 'Round', 2, 40)).extrude(y1 - y0)).transform([1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, y1, 0, 1]));
@@ -420,6 +423,16 @@ const KASTEN = {
     return l;
   }
 };
+
+// Passprobe: links ein Stück Ring mit Schlitzen, rechts ein Stück Rippe mit Steckschlitzen, je fünf Spielmaße.
+// Die Kerben am Rand zählen mit: 1 Kerbe = 0,2 mm Spiel, 5 Kerben = 0,6 mm.
+export const PROBE = [.2, .3, .4, .5, .6];
+export const passprobe = s => bauen(k => {
+  const d = halter(s).o.d, teil = (x0, dick, breite) => { const t0 = breite + 12, B = 5 * t0 + 6, l = [];
+    PROBE.forEach((sp, i) => { const m = x0 + 6 + breite / 2 + i * t0 + 3, b = breite + sp; l.push(k.quader(m - b / 2, m + b / 2, 12, 40, -1, dick + 1)); for (let j = 0; j <= i; j++) { const x = m + (j - i / 2) * 2.6; l.push(k.quader(x - .6, x + .6, -1, 1.6, -1, dick + 1)); } });
+    return [k.minus(k.quader(x0, x0 + B, 0, 24, 0, dick), l), B]; };
+  const [a, B] = teil(0, d, s.dicke), [b] = teil(0, s.dicke, d); return k.plus([a, b.translate(0, 32, 0)]);
+});
 
 // ---------- Export ----------
 export function stl(mesh, kopf, f = p => p) {

@@ -2,11 +2,11 @@
 // Höhen zählen wie bei der Tischlampe ab dem Deck (140), der Boden liegt entsprechend tief im Minus.
 import { registriere, halter, glatt, bauen, volumen, kopfueber } from '../geo.js';
 
-const D = 140, HUELSE = 50;
+const D = 140;
 const masse = s => {
   const ra = halter(s).u.ra, tr = s.mastD / 2, hk = Math.max(42, (ra - 4 - tr - 6) * 1.08), zk = D - 24 - hk;    // Trichter höchstens 45° geneigt, damit er ohne Stützen druckt
   const anschlag = zk - 6, rohrUnten = anschlag - s.mastL, boden = rohrUnten - (s.kabel + 6);
-  return { ra, tr, hk, zk, anschlag, rohrUnten, boden, unten: zk - HUELSE };
+  return { ra, tr, hk, zk, anschlag, rohrUnten, boden, unten: zk - s.huelse };
 };
 const aussen = s => { const m = masse(s); return [...glatt([[m.ra + 2, D - 6], [m.ra - 2, D - 24], [(m.ra + m.tr) / 2 + 3, D - 24 - m.hk * .52], [m.tr + 6, m.zk]]), [m.tr + 6, m.unten]]; };
 
@@ -15,8 +15,8 @@ const mastkopf = s => bauen(k => {
   const innen = [[m.tr - 3, m.zk], ...glatt([[m.ra + 2 - w, D - 6], [m.ra - 2 - w, D - 24], [(m.ra + m.tr) / 2 + 3 - w, D - 24 - m.hk * .52], [m.tr - 3, m.zk]]).reverse().slice(1)];
   const k0 = k.dreh([[0, D], [m.ra + 1, D], [m.ra + 2, D - 1], ...a, [m.tr + .15, m.unten], [m.tr + .15, m.anschlag], [m.tr - 3, m.anschlag], ...innen, [m.ra + 2 - w, D - 5], [0, D - 5]]);
   const schlitz = k.radial([[-4, D - 30], [4, D - 30], [2.2, m.zk + 14], [0, m.zk + 11], [-2.2, m.zk + 14]], m.tr + 1, m.ra + 40);      // Zuluft
-  const schrauben = [[Math.PI / 2, 14], [-Math.PI / 2, 14], [0, 36], [Math.PI, 36]].map(([b, z]) => k.quer(3.3, m.tr - 2, m.tr + 12, m.zk - z, b));
-  return k.minus(k0, [...k.ring(schlitz, 12, Math.PI / 12), ...k.deck(s), ...schrauben]);
+  const schrauben = [[Math.PI / 2, 14], [-Math.PI / 2, 14], [0, s.huelse - 14], [Math.PI, s.huelse - 14]].map(([b, z]) => k.quer(3.3, m.tr - 2, m.tr + 12, m.zk - z, b));
+  return k.minus(k.plus([k0, ...k.decke(s)]), [...k.ring(schlitz, 12, Math.PI / 12), ...k.deck(s), ...schrauben]);
 });
 
 const fussMasse = s => ({ R: s.fussD / 2, H: s.fussH, tr: s.mastD / 2, kb: s.kabel + 1, zr: s.kabel + 6, tasche: 6.7, spalt: s.kabel - 1.8 });
@@ -39,17 +39,17 @@ const fuss = s => bauen(k0 => {
 const beton = s => volumen(k0 => { const k = mitLoch(k0), f = fussMasse(s); return k.minus(k.dreh(huelle(f, 4)), einbauten(k, f)); });
 const buegel = s => bauen(k => { const f = fussMasse(s), b = f.kb / 2 + 7.9; return k.minus(k.plus([k.quader(-b, b, -4, 4, 0, 4)]), [-1, 1].map(x => k.zylinder(3.4, -1, 9, x * (f.kb / 2 + 4.8)))); });
 let merk = {}; const betonG = s => { const k = [s.fussD, s.fussH, s.mastD, s.kabel].join(); if (merk.k !== k) merk = { k, g: beton(s) / 1000 * 2.2 }; return merk.g; };
-const rohrG = s => Math.PI / 4 * (s.mastD ** 2 - (s.mastD - 3) ** 2) * s.mastL / 1000 * 2.7;
+const rohrG = s => Math.PI / 4 * (s.mastD ** 2 - (s.mastD - 2 * s.rohrW) ** 2) * s.mastL / 1000 * 2.7;
 
 registriere({
   id: 'stand', name: 'Standleuchte', gruppe: 'gross', innen: 54, frei: true,                            // frei: Form darf tiefer hängen als der Mastkopf
   deck: () => D,
   birne: { d: 60, l: 112, name: 'E27', watt: 5, luft: 25 },
   namen: { oben: 'Ring oben', obenKurz: 'Ring', unten: 'Mastkopf', untenKurz: 'Mastkopf', deck: 'Deck des Mastkopfs' },
-  regler: ['kabel', 'oI', 'mastL', 'mastD', 'fussD', 'fussH'],
-  eigene: [['mast', 'mastL', 'Rohrlänge', 500, 1500, 10, 'mm', 1100], ['mast', 'mastD', 'Rohr-Ø außen', 20, 32, .5, 'mm', 25], ['mast', 'fussD', 'Fuß-Ø', 160, 250, 1, 'mm', 214], ['mast', 'fussH', 'Fußhöhe', 50, 90, 1, 'mm', 65]],
+  regler: ['kabel', 'oI', 'uH', 'mastL', 'mastD', 'rohrW', 'huelse', 'fussD', 'fussH'],
+  eigene: [['mast', 'mastL', 'Rohrlänge', 250, 1800, 10, 'mm', 1100], ['mast', 'mastD', 'Rohr-Ø außen', 18, 40, .5, 'mm', 25], ['mast', 'rohrW', 'Rohrwand', 1, 3, .1, 'mm', 1.5], ['mast', 'huelse', 'Hülsenlänge am Mastkopf', 44, 90, 1, 'mm', 50], ['mast', 'fussD', 'Fuß-Ø', 160, 340, 1, 'mm', 214], ['mast', 'fussH', 'Fußhöhe', 45, 120, 1, 'mm', 65]],
   abschnitt: 'Rohr und Fuß',
-  grenzen: { uD: [120, 200] },
+  grenzen: { uD: [110, 260], uH: [5, 10] },
   koerper: aussen,
   teile: s => { const m = masse(s), f = fussMasse(s); return [
     { id: 'sockel', name: 'Mastkopf', datei: 'Mastkopf', mat: 'PETG', druck: kopfueber(D), fuellung: '40 %, kopfüber', dichte: .8, netz: () => mastkopf(s), z: 0, sz: D - 35 },
@@ -64,5 +64,5 @@ registriere({
     if (s.fussD > Math.min(...c.bett) - 4) c.fehler('Der Fuß passt nicht aufs Druckbett.');
     const f = c.gewicht / 1000 * 9.81 * (s.fussD / 2) / c.hoehe; c.ok(f >= 3.5, `Seitlicher Stoß oben bis ca. ${c.de(f, 1)} N, bevor sie kippt. Nur mit Betonfüllung, nicht neben spielende Kinder stellen.`, `Kippt oben schon bei ca. ${c.de(f, 1)} N. Fuß größer oder höher, Rohr kürzer machen.`);
   },
-  hinweise: s => `Fertig verdrahtete E27-Kunststofffassung, Schutzklasse II.\r\n\r\nRohr: Alu oder Stahl, außen ${s.mastD} mm, Wand mindestens 1,5 mm, Länge ${s.mastL} mm. Beide Enden innen und außen entgraten und Kantenschutz einsetzen.\r\nKabel: durchgehende Schlauchleitung mit Mantel (z. B. H03VV-F 2 x 0,75), keine Einzeladern im Rohr.\r\nMastkopf: Rohr bis zum Anschlag einschieben, 4 Löcher 3,3 mm im Rohr vorbohren (ohne Kabel), dann Schrauben M4 x 8. Sie dürfen innen nicht an das Kabel reichen.\r\nFuß: kopfüber mit Beton oder Estrich füllen, ca. ${(betonG(s) / 1000).toFixed(1).replace('.', ',')} kg. Kabelkanal, Rohrhülse und Schraubenlöcher vorher abkleben. Nach dem Aushärten Rohr einschieben, bei Spiel mit Epoxid sichern.\r\nZugentlastung: Kabel unten in den Kanal legen, Zugbügel mit 2 x M3 x 10 anziehen. Kräftig am Kabel ziehen, es darf nicht rutschen.\r\nUnterseite mit Kork oder Filz schließen. Ohne Beton nicht aufstellen.`
+  hinweise: s => `Fertig verdrahtete E27-Kunststofffassung, Schutzklasse II.\r\n\r\nRohr: Alu oder Stahl, außen ${s.mastD} mm, Wand ${String(s.rohrW).replace('.', ',')} mm, Länge ${s.mastL} mm. Beide Enden innen und außen entgraten und Kantenschutz einsetzen.\r\nKabel: durchgehende Schlauchleitung mit Mantel (z. B. H03VV-F 2 x 0,75), keine Einzeladern im Rohr.\r\nMastkopf: Rohr bis zum Anschlag einschieben, 4 Löcher 3,3 mm im Rohr vorbohren (ohne Kabel), dann Schrauben M4 x 8. Sie dürfen innen nicht an das Kabel reichen.\r\nFuß: kopfüber mit Beton oder Estrich füllen, ca. ${(betonG(s) / 1000).toFixed(1).replace('.', ',')} kg. Kabelkanal, Rohrhülse und Schraubenlöcher vorher abkleben. Nach dem Aushärten Rohr einschieben, bei Spiel mit Epoxid sichern.\r\nZugentlastung: Kabel unten in den Kanal legen, Zugbügel mit 2 x M3 x 10 anziehen. Kräftig am Kabel ziehen, es darf nicht rutschen.\r\nUnterseite mit Kork oder Filz schließen. Ohne Beton nicht aufstellen.`
 });

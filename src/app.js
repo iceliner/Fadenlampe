@@ -1,60 +1,15 @@
 import * as G from './geo.js';
 import { stabil } from './fem.js';
-import './lampen/index.js';
+import { REGLER, START, WAHL, BETTEN, BIRNEN, EX, EXGRENZEN, bettMass, dateiname, exSaeubern, grenze, setze, artWechseln, saeubern, gesamt, setzeDurchmesser, setzeSchirm, setzeHoehe, hoehenRegler, skaliere, vorlageAnwenden } from './werte.js';
+import { gramm, grenzen, vereint, platten, plattenNetz, dreimf } from './export.js';
+import { assistent, vorlagenBild, zuGross, einpassen as aufsBett } from './assistent.js';
+import { birnenPfad } from './bild.js';
 const $ = i => document.getElementById(i), de = (x, n = 0) => x.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n });
 
-// ---------- Einstellungen ----------
-const REGLER = [                                             // Gruppe, Schlüssel, Name, min, max, Schritt, Einheit
-  ['form', 'a', '', 0, 1, 1, ''], ['form', 'b', '', 0, 1, 1, '%'], ['form', 'bauch', 'Schwerpunkt', -60, 60, 1, ''],
-  ['form', 'breite', 'Ausladung', 50, 170, 1, 'mm'], ['form', 'rahmen', 'Rahmenhöhe', 90, 300, 1, 'mm'], ['form', 'ecken', 'Ecken runden', 0, 30, .5, 'mm'], ['form', 'band', 'Rahmenbreite', 10, 40, .5, 'mm'],
-  ['lampe', 'anzahl', 'Anzahl Rippen', 3, 12, 1, ''], ['lampe', 'dicke', 'Rippendicke', 5, 12, .5, 'mm'], ['lampe', 'hoehe', 'Abstand oben–unten', 140, 230, .5, 'mm'], ['lampe', 'deckH', 'Sockelhöhe', 90, 220, 1, 'mm'], ['lampe', 'staebe', 'Stäbe im Sockel', 8, 22, 1, ''],
-  ['o', 'oD', 'Außen-Ø', 120, 220, 1, 'mm'], ['o', 'oI', 'Öffnung Ø', 40, 178, 1, 'mm'], ['o', 'oH', 'Dicke', 3, 10, .5, 'mm'], ['o', 'oL', 'Lage zur Form', -40, 40, 1, 'mm'],
-  ['u', 'uD', 'Außen-Ø', 120, 220, 1, 'mm'], ['u', 'uI', 'Öffnung Ø', 40, 178, 1, 'mm'], ['u', 'uH', 'Dicke', 3, 10, .5, 'mm'], ['u', 'uL', 'Lage zur Form', -40, 40, 1, 'mm'],
-  ['l0', 'lStegU', 'Steg zwischen Löchern', 2, 40, .5, 'mm'], ['l0', 'lStegP', 'Steg im Paket', 2, 40, .5, 'mm'], ['l0', 'lStegR', 'Steg an den Rippen', 2, 50, .5, 'mm'],
-  ['l1', 'lBreite', 'Lochbreite / Ø', 2, 40, .5, 'mm'], ['l1', 'lInnen', 'Abstand zur Fassung', 3, 40, .5, 'mm'], ['l1', 'lAussen', 'Abstand zum Außenrand', 3, 60, .5, 'mm'],
-  ['l1', 'lReihen', 'Lochreihen', 1, 5, 1, ''], ['l1', 'lSteg', 'Steg zwischen Reihen', 2, 15, .5, 'mm'],
-  ['l2', 'lAnzahl', 'Anzahl', 1, 60, 1, ''], ['l2', 'lProFeld', 'Anzahl je Rippenfeld', 1, 8, 1, ''], ['l2', 'lGrad', 'Winkelabstand', 2, 180, .5, '°'], ['l2', 'lDreh', 'Verdrehung', -90, 90, .5, '°'], ['l2', 'lPaket', 'Löcher je Paket', 1, 4, 1, ''],
-  ['l3', 'lPgrad', 'Abstand im Paket', 2, 45, .5, '°'], ['l3', 'lPmm', 'Abstand im Paket', 3, 50, .5, 'mm'],
-  ['faden', 'kerben', 'Kerben je Rippe', 10, 100, 1, ''], ['faden', 'kordel', 'Kordelstärke', 1, 3, .1, 'mm'], ['versatz', 'versatz', 'Versatz', 5, 95, 1, '%'],
-  ['faden', 'zug', 'Fadenzug', 30, 300, 10, 'g'],
-  ['pass', 'spiel', 'Spiel in Schlitzen', .1, .8, .05, 'mm'], ['pass', 'fassung', 'Loch für Fassung', 28, 44, .5, 'mm'], ['pass', 'kabel', 'Kabelauslass', 5, 9, .5, 'mm']];
-for (const a of G.ARTEN) for (const e of a.eigene || []) REGLER.push(e.slice(0, 7));              // zusätzliche Regler der Lampenarten
-const grenze = (k, s = S) => G.art(s).grenzen?.[k] || REGLER.find(x => x[1] === k).slice(3, 5);
-const START = { v: 1, stand: 1, typ: 'tisch', tpl: 'tulpe', a: 0, b: 0, bauch: 0, anzahl: 6, dicke: 9, band: 18.5, hoehe: 184.5, breite: 118, rahmen: 212, ecken: 0, fenster: true, strebe: false, staebe: 18, deckH: 140, oD: 148, oI: 94, oH: 5, oL: 0, uD: 148, uI: 94, uH: 5, uL: 0, schraubH: true, schraubT: false, oForm: 'rund', uForm: 'rund', lForm: 'lang', lTeilung: 'gleich', lEinheit: 'grad', lVersetzt: false, lMass: 'breite', lGleich: true, lStegU: 6, lStegP: 4, lStegR: 17, lBreite: 6, lInnen: 8.5, lAussen: 21, lReihen: 1, lSteg: 4, lAnzahl: 12, lProFeld: 2, lGrad: 30, lDreh: 15, lPaket: 1, lPgrad: 10, lPmm: 9, kerben: 62, kordel: 1.5, muster: 'kreuz', versatz: 50, zug: 100, spiel: .4, fassung: 41, kabel: 7, bett: '250x220' };
-for (const a of G.ARTEN) for (const e of a.eigene || []) START[e[1]] = e[7];
-{ const f = G.vorlage('tulpe', 0, 0); START.punkte = f.punkte; START.zu = f.zu; }
 let zug = null, box = [-60, -10, 300, 380];
-const KONTUR = ['rund', 'eckig', 'stern'], WAHL = { oForm: KONTUR, uForm: KONTUR, lForm: G.LOCHFORMEN.map(x => x[0]), lTeilung: ['gleich', 'grad', 'feld'], lEinheit: ['grad', 'mm'], lMass: ['breite', 'steg'] };
 for (const [v, n] of G.LOCHFORMEN) $('lForm').add(new Option(n, v));
-let S = structuredClone(START), erg = null, wahl = -1, werk = 'punkte', strich = null, raster = false, bereit = false;
-
-// Maße, die beim Wechsel zwischen großen und kleinen Lampen getrennt gemerkt werden
-const MASSE = [...new Set(G.ARTEN.flatMap(a => Object.keys(a.start || {})))];
-function artWechseln(id) {
-  const von = G.art(S), zu = G.ARTEN.find(a => a.id === id); if (!zu || zu === von) return;
-  if (von.gruppe !== zu.gruppe) { S.merk = { ...S.merk, [von.gruppe]: Object.fromEntries(MASSE.map(k => [k, S[k]])) }; Object.assign(S, Object.fromEntries(MASSE.map(k => [k, START[k]])), zu.start, S.merk[zu.gruppe]); }
-  S.typ = id; for (const k in zu.grenzen || {}) { const [a, b] = zu.grenzen[k]; S[k] = Math.min(b, Math.max(a, S[k])); }
-}
-function saeubern(o) {                                       // geladene Daten nie ungeprüft übernehmen
-  const s = structuredClone(START); if (!o || typeof o !== 'object') return s;
-  if (G.ARTEN.some(a => a.id === o.typ)) s.typ = o.typ; Object.assign(s, G.art(s).start);
-  for (const [, k] of REGLER) if (k !== 'a' && k !== 'b' && Number.isFinite(o[k])) { const [a, b] = grenze(k, s); s[k] = Math.min(b, Math.max(a, o[k])); }
-  if (o.merk && typeof o.merk === 'object') { s.merk = {}; for (const g of new Set(G.ARTEN.map(a => a.gruppe))) if (o.merk[g]) { s.merk[g] = {}; for (const k of MASSE) if (Number.isFinite(o.merk[g][k])) s.merk[g][k] = o.merk[g][k]; } }
-  if (!Number.isFinite(o.rahmen)) s.rahmen = Math.round(s.hoehe + 27.5);          // Stände vor V6
-  s.anzahl = Math.round(s.anzahl); s.kerben = Math.round(s.kerben); s.staebe = Math.round(s.staebe);
-  if (Number.isFinite(o.a)) s.a = Math.min(16, Math.max(0, Math.round(o.a))); if (Number.isFinite(o.b)) s.b = Math.min(100, Math.max(0, o.b));
-  if (typeof o.pid === 'string' && /^[\w-]{4,60}$/.test(o.pid)) { s.pid = o.pid; s.pname = String(o.pname || 'Ohne Namen').slice(0, 60); }
-  if (Number.isInteger(o.stand) && o.stand > 0 && o.stand < 1e4) s.stand = o.stand;
-  if (o.tpl === 'eigen' || G.VORLAGEN.some(v => v.id === o.tpl)) s.tpl = o.tpl;
-  if (o.ringform === 'eckig') s.oForm = s.uForm = 'eckig';
-  for (const k in WAHL) if (WAHL[k].includes(o[k])) s[k] = o[k]; s.lVersetzt = o.lVersetzt === true; s.lGleich = o.lGleich !== false; s.schraubH = o.schraubH !== false; s.schraubT = o.schraubT === true; for (const k of ['lReihen', 'lAnzahl', 'lProFeld', 'lPaket']) s[k] = Math.round(s[k]);
-  if (['kreuz', 'parallel', 'versetzt'].includes(o.muster)) s.muster = o.muster;
-  if ([...$('bett').options].some(x => x.value === o.bett)) s.bett = o.bett;
-  s.fenster = o.fenster !== false; s.strebe = o.strebe === true; s.zu = !!o.zu;
-  if (Array.isArray(o.punkte) && o.punkte.length > 1 && o.punkte.length < 400 && o.punkte.every(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Math.abs(p[0]) < 9 && Math.abs(p[1]) < 9)) s.punkte = o.punkte.map(p => [p[0], p[1], p[2] ? 1 : 0]);
-  else { s.punkte = structuredClone(START.punkte); s.zu = false; s.tpl = 'tulpe'; }
-  return s;
-}
+for (const [v, n] of BETTEN) $('bett').add(new Option(n, v)); for (const [v, n] of BIRNEN) $('birne').add(new Option(n, v));
+let S = saeubern(null), erg = null, wahl = -1, werk = 'punkte', strich = null, raster = false, bereit = false;
 
 // ---------- Verlauf ----------
 let hist = [], hi = -1;
@@ -81,13 +36,34 @@ for (const [g, k, name, a, b, st, eh] of REGLER) {
   const d = document.createElement('div'); d.className = 'r'; d.id = 'z-' + k;
   d.innerHTML = `<label for="n-${k}"><b style="font-weight:500">${name}</b> <span>${eh}</span></label><input type="number" id="n-${k}" min="${a}" max="${b}" step="${st}"><input type="range" id="s-${k}" min="${a}" max="${b}" step="${st}" aria-label="${name || k}">`;
   $('r-' + g).append(d);
-  const setze = (x, fertig) => { const s = $('s-' + k); if (!Number.isFinite(x)) return; const alt = S[k]; S[k] = Math.min(+s.max, Math.max(+s.min, x)); if (k === 'hoehe') S.rahmen = Math.min(300, Math.max(90, S.rahmen + S[k] - alt));   // Rahmen wächst mit, eigener Regler bleibt
+  const stelle = (x, fertig) => { const s = $('s-' + k); if (!Number.isFinite(x)) return; const alt = S[k]; S[k] = Math.min(+s.max, Math.max(+s.min, x)); if (k === 'hoehe') setze(S, 'rahmen', S.rahmen + S[k] - alt);   // Rahmen wächst mit, eigener Regler bleibt
     if (/^[ou][DI]$/.test(k)) { const q = k[0]; S[q + 'I'] = Math.min(S[q + 'I'], S[q + 'D'] - 42); } if (['a', 'b', 'bauch'].includes(k)) ausVorlage(); zeigeWerte(k); neu(); if (fertig) merken(); };
-  $('s-' + k).oninput = e => setze(e.target.valueAsNumber); $('s-' + k).onchange = merken;
-  $('n-' + k).onchange = e => { setze(e.target.valueAsNumber, true); zeigeWerte(); };
+  $('s-' + k).oninput = e => stelle(e.target.valueAsNumber); $('s-' + k).onchange = merken;
+  $('n-' + k).onchange = e => { stelle(e.target.valueAsNumber, true); zeigeWerte(); };
 }
 const BESONDERS = [...new Set(G.ARTEN.flatMap(a => a.regler))].filter(k => k !== 'uForm');              // nur bei manchen Arten sichtbar
-function ausVorlage() { if (S.tpl === 'eigen') return; const f = G.vorlage(S.tpl, S.a, S.b, S.bauch); S.punkte = f.punkte; S.zu = f.zu; wahl = -1; }
+function ausVorlage() { if (S.tpl === 'eigen') return; vorlageAnwenden(S); wahl = -1; }
+
+// Gesamtmaße: wirken auf mehrere Werte zugleich
+const GESAMT = [['d', 'Durchmesser gesamt', s => gesamt(s).d, setzeDurchmesser, 120, 640], ['schirm', 'Schirmhöhe', s => gesamt(s).schirm, setzeSchirm, 70, 420], ['h', 'Gesamthöhe', s => gesamt(s).h, setzeHoehe, 130, 2200]];
+for (const [k, name, , f, a, b] of GESAMT) {
+  const d = document.createElement('div'); d.className = 'r'; d.id = 'z-g-' + k;
+  d.innerHTML = `<label for="n-g-${k}"><b style="font-weight:500">${name}</b> <span>mm</span></label><input type="number" id="n-g-${k}" min="${a}" max="${b}" step="1"><input type="range" id="s-g-${k}" min="${a}" max="${b}" step="1" aria-label="${name}">`; $('r-gesamt').append(d);
+  const tu = x => { if (!Number.isFinite(x)) return; f(S, Math.min(b, Math.max(a, x))); box.fest = false; zeigeWerte(); neu(); };
+  $('s-g-' + k).oninput = e => tu(e.target.valueAsNumber); $('s-g-' + k).onchange = merken; $('n-g-' + k).onchange = e => { tu(e.target.valueAsNumber); merken(); };
+}
+for (const b of document.querySelectorAll('[data-f]')) b.onclick = () => { skaliere(S, +b.dataset.f); box.fest = false; zeigeWerte(); neu(); merken(); einpassen = true; };
+$('g-bett').onclick = () => { aufsBett(S); box.fest = false; zeigeWerte(); neu(); merken(); einpassen = true; };
+
+// Rubriken: gemerkt wird, was offen ist; geschlossen zeigt die Kopfzeile die wichtigsten Werte
+const RUB = [...document.querySelectorAll('details.rub')];
+try { const o = JSON.parse(localStorage.getItem('rippen-rubriken')); if (Array.isArray(o)) for (const d of RUB) d.open = o.includes(d.id); } catch {}
+for (const d of RUB) d.addEventListener('toggle', () => { try { localStorage.setItem('rippen-rubriken', JSON.stringify(RUB.filter(x => x.open).map(x => x.id))); } catch {} $('alle').textContent = RUB.some(x => x.open) ? 'Alle zuklappen' : 'Alle aufklappen'; });
+$('alle').onclick = () => { const auf = !RUB.some(x => x.open); for (const d of RUB) d.open = auf; };
+function kopfzeilen() {
+  const A = G.art(S), g = gesamt(S), t = { art: A.name, form: G.VORLAGEN.find(v => v.id === S.tpl)?.name || 'Eigene Form', groesse: `Ø ${de(g.d)} × ${de(g.h)} mm`, rippe: `${S.anzahl} × ${de(S.dicke, 1)} mm`, o: `Ø ${de(S.oD)}, ${de(S.oH, 1)} dick`, u: A.haengt ? `Ø ${de(S.uD)}, ${de(S.uH, 1)} dick` : `Ø ${de(S.uD)}${A.regler.includes('deckH') ? `, ${de(S.deckH)} hoch` : ''}`, mast: 'mastL' in S ? `Ø ${de(S.mastD)} × ${de(S.mastL)} mm` : '', luft: $('lForm').selectedOptions[0]?.text || '', birne: `Ø ${de(S.birneD)} × ${de(S.birneL)} mm`, faden: `${S.kerben} Kerben, ${de(S.kordel, 1)} mm`, pass: `${de(S.spiel, 2)} mm Spiel`, druck: bettMass(S).slice(0, 2).join(' × ') };
+  for (const k in t) $('k-' + k).textContent = t[k];
+}
 function zeigeWerte(ohne) {
   const v = G.VORLAGEN.find(x => x.id === S.tpl);
   for (const k of ['a', 'b']) {
@@ -96,31 +72,31 @@ function zeigeWerte(ohne) {
   }
   $('z-bauch').style.display = v ? '' : 'none'; $('r-versatz').hidden = S.muster !== 'versetzt';
   for (const [, k] of REGLER) { $('s-' + k).value = S[k]; if (!(k === ohne && document.activeElement === $('n-' + k))) $('n-' + k).value = +(+S[k]).toFixed(2); }
-  const A = G.art(S); for (const [, k] of REGLER) if (k !== 'a' && k !== 'b') { const [a, b] = grenze(k); for (const i of ['s-', 'n-']) { $(i + k).min = a; $(i + k).max = b; } }
-  for (const k of BESONDERS) $('z-' + k).style.display = A.regler.includes(k) ? '' : 'none'; $('h-mast').hidden = !A.abschnitt; if (A.abschnitt) $('h-mast').textContent = A.abschnitt;
+  const A = G.art(S); for (const [, k] of REGLER) if (k !== 'a' && k !== 'b') { const [a, b] = grenze(k, S); for (const i of ['s-', 'n-']) { $(i + k).min = a; $(i + k).max = b; } }
+  for (const k of BESONDERS) $('z-' + k).style.display = A.regler.includes(k) ? '' : 'none'; $('rub-mast').hidden = !A.abschnitt; if (A.abschnitt) $('h-mast').textContent = A.abschnitt;
   $('h-o').textContent = A.namen.oben; $('h-u').textContent = A.namen.unten;
   for (const k in WAHL) $(k).value = S[k]; $('lVersetzt').checked = S.lVersetzt; $('lGleich').checked = S.lGleich; $('schrauben').checked = G.geschraubt(S); $('z-uForm').hidden = !A.regler.includes('uForm'); $('h-l').textContent = 'Lüftung: ' + A.namen.deck; $('lueft').hidden = S.lForm === 'keine';
   const feld = S.lTeilung === 'feld', pk = S.lPaket > 1; const stg = S.lMass === 'steg', gl = stg && S.lGleich; for (const [k, da] of [['lBreite', !stg], ['lGleich', stg], ['lStegU', stg], ['lStegP', stg && !gl && pk], ['lStegR', stg && !gl && feld], ['lSteg', S.lReihen > 1 && !gl], ['lVersetzt', S.lReihen > 1], ['lAnzahl', !feld], ['lProFeld', feld], ['lGrad', S.lTeilung === 'grad' || (feld && S.lProFeld > 1 && !stg)], ['lDreh', !(feld && stg)], ['lEinheit', pk && !stg], ['lPgrad', pk && !stg && S.lEinheit === 'grad'], ['lPmm', pk && !stg && S.lEinheit === 'mm']]) $('z-' + k).hidden = !da;
   $('n-lStegU').labels[0].querySelector('b').textContent = gl ? 'Steg' : pk ? 'Steg zwischen Paketen' : 'Steg zwischen Löchern'; $('n-lAnzahl').labels[0].querySelector('b').textContent = pk ? 'Anzahl Pakete' : 'Anzahl Löcher'; $('n-lProFeld').labels[0].querySelector('b').textContent = pk ? 'Pakete je Rippenfeld' : 'Löcher je Rippenfeld';
   for (const b of $('typ').children) b.setAttribute('aria-pressed', b.dataset.typ === S.typ);
-  if (bereit) exportKnoepfe();
+  for (const [k, , les] of GESAMT) { const x = Math.round(les(S)); $('n-g-' + k).value = x; $('s-g-' + k).value = x; } $('z-g-h').style.display = hoehenRegler(S) ? '' : 'none'; $('g-bett').hidden = !zuGross(S);
+  for (const k of ['bettX', 'bettY', 'bettZ']) $('z-' + k).style.display = S.bett === 'eigen' ? '' : 'none'; $('birne').value = BIRNEN.some(b => b[0] === `${S.birneD}x${S.birneL}`) ? `${S.birneD}x${S.birneL}` : 'eigen';
   $('muster').value = S.muster; $('bett').value = S.bett; $('fenster').checked = S.fenster; $('strebe').checked = S.strebe; $('strebe').disabled = !S.fenster;
   for (const b of $('vorlagen').children) b.setAttribute('aria-pressed', b.dataset.t === S.tpl);
+  kopfzeilen();
 }
-for (const a of G.ARTEN) { const b = document.createElement('button'); b.dataset.typ = a.id; b.textContent = a.name; b.onclick = () => { if (S.typ === a.id) return; artWechseln(a.id); wahl = -1; box.fest = false; zeigeWerte(); neu(); merken(); einpassen = true; }; $('typ').append(b); }
+for (const a of G.ARTEN) { const b = document.createElement('button'); b.dataset.typ = a.id; b.textContent = a.name; b.onclick = () => { if (S.typ === a.id) return; artWechseln(S, a.id); wahl = -1; box.fest = false; zeigeWerte(); neu(); merken(); einpassen = true; }; $('typ').append(b); }
 for (const k in WAHL) $(k).onchange = e => { S[k] = e.target.value; zeigeWerte(); neu(); merken(); };
 $('lGleich').onchange = e => { S.lGleich = e.target.checked; if (!S.lGleich) S.lSteg = Math.min(15, S.lStegU); zeigeWerte(); neu(); merken(); };
 $('schrauben').onchange = e => { S[G.haengt(S) ? 'schraubH' : 'schraubT'] = e.target.checked; neu(); merken(); };
 $('lVersetzt').onchange = e => { S.lVersetzt = e.target.checked; neu(); merken(); };
 $('muster').onchange = e => { S.muster = e.target.value; zeigeWerte(); neu(); merken(); };
-$('bett').onchange = e => { S.bett = e.target.value; neu(); merken(); };
+$('birne').onchange = e => { if (e.target.value !== 'eigen') [S.birneD, S.birneL] = e.target.value.split('x').map(Number); zeigeWerte(); neu(); merken(); };
+$('bett').onchange = e => { S.bett = e.target.value; zeigeWerte(); neu(); merken(); };
 for (const i of ['fenster', 'strebe']) $(i).onchange = e => { S[i] = e.target.checked; zeigeWerte(); neu(); merken(); };
 
 for (const v of G.VORLAGEN) {
-  const f = G.vorlage(v.id, v.a?.[3] ?? 0, v.b?.[3] ?? 0), q = f.punkte.map(p => [p[0] * 60, 100 - p[1] * 100, p[2]]);
-  let k = G.kurve(q, f.zu); if (!f.zu) k = [[0, q[0][1]], ...k, [0, q.at(-1)[1]]];
-  const b = document.createElement('button'); b.dataset.t = v.id;
-  b.innerHTML = `<svg viewBox="-9 -4 74 108" aria-hidden="true"><path d="M${k.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L')}Z"/></svg>${v.name}`;
+  const b = document.createElement('button'); b.dataset.t = v.id; b.innerHTML = vorlagenBild(v);
   b.onclick = () => { S.tpl = v.id; S.a = v.a?.[3] ?? 0; S.b = v.b?.[3] ?? 0; S.bauch = 0; ausVorlage(); werkzeug('punkte'); zeigeWerte(); neu(); merken(); };
   $('vorlagen').append(b);
 }
@@ -150,7 +126,7 @@ function zeichne() {
   const hg = A.haengt, ko = hg ? null : A.koerper(S), so = hg ? [] : [[0, D0], [H.u.ra + 1, D0], [H.u.ra + 2, D0 - 1], ...ko, [0, ko.at(-1)[1]]], sp = hg ? [] : [...so.slice(0, -1), ...so.slice(0, -1).map(p => [-p[0], p[1]]).reverse()];
   const quer = (h, voll) => (voll ? [[-h.ra, h.ra * 2]] : [[h.ri, h.ra - h.ri], [-h.ra, h.ra - h.ri]]).map(([x, b]) => `<rect x="${x}" y="${-h.z - h.d / 2}" width="${b}" height="${h.d}"/>`).join('');
   g += `<g fill="var(--nuss)" opacity=".28">${quer(H.o, hg)}${hg ? quer(H.u) + `<rect x="-3" y="${-y1}" width="6" height="${Math.max(0, y1 - rm - H.o.d / 2)}"/>` : `<path d="${pfad(sp)}"/>`}</g>`;
-  g += `<g fill="none" stroke="var(--leise)" stroke-width="1.2" stroke-dasharray="4 4"><path ${st} d="M0 ${-y1}V${-y0}"/><path ${st} transform="translate(0 ${hg ? -rm - 2.5 : -D0}) scale(${A.birne.d / 60} ${(hg ? -1 : 1) * A.birne.d / 60}) translate(0 140)" d="M-14 -172C-14 -190 -30 -194 -30 -216A30 30 0 0 1 30 -216C30 -194 14 -190 14 -172Z"/></g>`;
+  g += `<g fill="none" stroke="var(--leise)" stroke-width="1.2" stroke-dasharray="4 4"><path ${st} d="M0 ${-y1}V${-y0}"/><path ${st} transform="translate(0 ${hg ? -rm - 2.5 : -D0}) scale(1 ${hg ? -1 : 1})" d="${birnenPfad(S.birneD, S.birneL)}"/></g>`;
   if (erg) {
     g += `<path data-flaeche d="${erg.polys.map(pfad).join('')}" fill="var(--holz)" fill-rule="evenodd" stroke="var(--nuss)" stroke-width="1.2" ${st} opacity="${strich ? .25 : 1}" style="cursor:move"/>`;
     if (!strich) erg.K.F?.forEach((p, i) => { if (erg.K.schlupf[i]) g += `<circle cx="${p[0]}" cy="${-p[1]}" r="${4 * px}" fill="none" stroke="var(--rot)" stroke-width="2" ${st}/>`; });
@@ -245,16 +221,17 @@ async function festigkeit(s, e) {
   await new Promise(f => setTimeout(f, 20)); return stabil(d);
 }
 async function stabilRechnen() { const e = erg, r = await festigkeit(S, e).catch(x => (console.error(x), null)); if (e !== erg) return; e.stab = r; pruefe(); zeichne(); }
-$('stark').onclick = async () => {                            // erst dicker, dann breiter, bis Faktor 2 erreicht ist
+$('stark').onclick = staerken;
+async function staerken() {                            // erst dicker, dann breiter, bis Faktor 2 erreicht ist
   const b = $('stark'); b.disabled = true; b.textContent = 'Rechnet …'; const s = structuredClone(S), vor = JSON.stringify(S); let gut = false;
   for (let i = 0; i < 16; i++) {
     const r = await festigkeit(s, G.rippe(s)); if (!r) break; if (r.faktor >= 2 && r.weg <= 3) { gut = true; break; }
-    if (s.dicke < 12) s.dicke = Math.min(12, Math.max(s.dicke + .5, Math.ceil(s.dicke * (r.art === 'knick' ? Math.cbrt(2 / r.faktor) : 2 / r.faktor) * 2) / 2)); else if (s.band < 40) s.band = Math.min(40, s.band + 2.5); else break;
+    if (s.dicke < 15) s.dicke = Math.min(15, Math.max(s.dicke + .5, Math.ceil(s.dicke * (r.art === 'knick' ? Math.cbrt(2 / r.faktor) : 2 / r.faktor) * 2) / 2)); else if (s.band < 60) s.band = Math.min(60, s.band + 2.5); else break;
   }
   b.disabled = false; b.textContent = 'Automatisch verstärken';
   if (JSON.stringify(S) !== vor) return; S.dicke = s.dicke; S.band = s.band; zeigeWerte(); neu(); merken();
   $('stark-info').textContent = gut ? `Jetzt ${de(s.dicke, 1)} mm dick, Rahmen ${de(s.band, 1)} mm.` : 'Reicht auch mit größter Dicke und Breite nicht. Weniger Kerben, weniger Fadenzug oder eine rundere Form wählen.';
-};
+}
 
 // ---------- Berechnen ----------
 let plan = 0, umfeld = '', teile = {};
@@ -265,19 +242,19 @@ function rechne() {
   zeichne(); pruefe(); raumNeu?.();
   clearTimeout(rechne.t); rechne.t = setTimeout(umfeldBauen, 160); clearTimeout(rechne.s); rechne.s = setTimeout(stabilRechnen, 320);
 }
-const sch = () => [S.typ, S.anzahl, S.dicke, S.spiel, S.staebe, S.fassung, S.kabel, S.deckH, ...G.ARTEN.flatMap(a => (a.eigene || []).map(e => S[e[1]])), S.oD, S.oI, S.oH, S.uD, S.uI, S.uH, S.oForm, S.uForm, S.schraubH, S.schraubT, ...Object.keys(S).filter(k => /^l[A-Z]/.test(k)).map(k => S[k])].join();
-function umfeldBauen() { const k = sch(); if (k === umfeld) return; teile = { ring: G.ring(S), liste: G.art(S).teile(S).map(x => ({ ...x, mesh: x.netz() })), typ: S.typ, loch: G.lochbild(S) }; zeigeLochbild(); umfeld = k; pruefe(); raumUmfeld?.(); }
+const sch = () => [S.typ, S.anzahl, S.dicke, S.spiel, S.staebe, S.fassung, S.kabel, S.deckH, S.hoehe * !!G.art(S).frei, ...G.ARTEN.flatMap(a => (a.eigene || []).map(e => S[e[1]])), S.oD, S.oI, S.oH, S.uD, S.uI, S.uH, S.oForm, S.uForm, S.schraubH, S.schraubT, ...Object.keys(S).filter(k => /^l[A-Z]/.test(k)).map(k => S[k])].join();
+function umfeldBauen() { const k = sch(); if (k === umfeld) return; teile = { ring: G.ring(S), liste: G.art(S).teile(S).map(x => { const mesh = x.netz(), [a, b] = grenzen(mesh); return { ...x, mesh, hoch: b[2] - a[2], breit: Math.max(b[0] - a[0], b[1] - a[1]) }; }), typ: S.typ, loch: G.lochbild(S) }; zeigeLochbild(); umfeld = k; pruefe(); raumUmfeld?.(); }
 function zeigeLochbild() {
   const l = teile.loch, r = l.ra + 4, sv = $('draufsicht'); sv.setAttribute('viewBox', `${-r} ${-r} ${2 * r} ${2 * r}`);
   sv.innerHTML = `<path d="${l.polys.map(p => 'M' + p.map(q => q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2)).join('L') + 'Z').join('')}" fill="var(--nuss)" fill-rule="evenodd"/>`;
 }
 function pruefe() {
-  const K = erg.K, A = G.art(S), hg = A.haengt, H = G.halter(S), x = Math.max(...erg.umriss.map(p => p[0])), sze = A.szene(S), z0 = Math.min(hg ? H.u.v : sze.boden, ...erg.umriss.map(p => p[1])), z1 = Math.max(...erg.umriss.map(p => p[1]), H.o.z + S.oH / 2), bett = S.bett.split('x').map(Number), [bx, by] = bett, of = hg ? H.u : H.o, dmax = Math.max(H.o.ra * 2, H.u.ra * 2 + (hg ? 0 : A.frei ? 4 : 20));
-  const n = S.anzahl, DICHTE = { PLA: 1.24, PETG: 1.27 }, liste = teile.typ === S.typ ? teile.liste : [], gR = erg.flaeche * S.dicke / 1000 * 1.24 * .79, gK = (teile.ring?.vol ?? 49000) / 1000 * 1.24 * .79, gF = K.laenge * 1.1 * (S.kordel / 1.5) ** 2;
+  const K = erg.K, A = G.art(S), hg = A.haengt, H = G.halter(S), x = Math.max(...erg.umriss.map(p => p[0])), sze = A.szene(S), z0 = Math.min(hg ? H.u.v : sze.boden, ...erg.umriss.map(p => p[1])), z1 = Math.max(...erg.umriss.map(p => p[1]), H.o.z + S.oH / 2), bett = bettMass(S), [bx, by, bz] = bett, of = hg ? H.u : H.o;
+  const n = S.anzahl, X = S.ex, liste = teile.typ === S.typ ? teile.liste : [], gR = gramm(erg.mesh, 'PLA', X.waende, fuellung('rippe')), gK = teile.ring ? gramm(teile.ring, 'PLA', X.waende, fuellung('ring')) : 48, gF = K.laenge * 1.1 * (S.kordel / 1.5) ** 2;
   const g = { PLA: n * gR + gK, PETG: 0 }, massen = [[n * gR, erg.sz], [gK, of.z], [gF, erg.sz], [130, G.deck(S) + 20]];
-  for (const q of liste) { const m = q.mesh.vol / 1000 * DICHTE[q.mat] * q.dichte; g[q.mat] += m; massen.push([m, q.sz]); } for (const q of A.zukauf?.(S) || []) massen.push([q.g, q.sz]);
-  const gewicht = massen.reduce((a, q) => a + q[0], 0), sz = massen.reduce((a, q) => a + q[0] * q[1], 0) / gewicht - z0, kipp = A.fuss ? Math.atan(A.fuss(S) / sz) * 180 / Math.PI : 90, eur = m => `ca. ${de(m)} g, ${de(m * .015, 2)} €`;      // Filament 15 € je kg
-  $('werte').innerHTML = [['Lampe Ø × Höhe', `${de(2 * x)} × ${de(z1 - z0)} mm`], ['PLA', eur(g.PLA)], ['PETG', eur(g.PETG)], ...(A.werte?.(S, de) || []), ['Kordel', `ca. ${de(K.laenge)} m`], ['Kerben, Abstand', `${K.n}, ${de(K.teilung, 1)} mm`]].map(q => `<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join('');
+  for (const q of liste) { const m = gramm(q.mesh, q.mat, X.waende, fuellung(q)); g[q.mat] += m; massen.push([m, q.sz]); } for (const q of A.zukauf?.(S) || []) massen.push([q.g, q.sz]);
+  const gewicht = massen.reduce((a, q) => a + q[0], 0), sz = massen.reduce((a, q) => a + q[0] * q[1], 0) / gewicht - z0, kipp = A.fuss ? Math.atan(A.fuss(S) / sz) * 180 / Math.PI : 90, eur = (m, mat) => `ca. ${de(m)} g, ${de(m * X['preis' + mat] / 1000, 2)} €`;
+  $('werte').innerHTML = [['Lampe Ø × Höhe', `${de(2 * x)} × ${de(z1 - z0)} mm`], ['PLA', eur(g.PLA, 'PLA')], ['PETG', eur(g.PETG, 'PETG')], ...(A.werte?.(S, de) || []), ['Kordel', `ca. ${de(K.laenge)} m`], ['Kerben, Abstand', `${K.n}, ${de(K.teilung, 1)} mm`]].map(q => `<dt>${q[0]}</dt><dd>${q[1]}</dd>`).join('');
   const L = [], ok = (g, a, b) => L.push([g, g ? a : b]);
   const schlupf = K.schlupf.filter(Boolean).length;
   if (erg.W.includes('lose')) ok(false, '', 'Ein Teil der Form hängt nicht am Spant und wurde entfernt.');
@@ -287,11 +264,13 @@ function pruefe() {
     if (K.n < S.kerben) ok(false, '', `Nur ${K.n} von ${S.kerben} Kerben passen auf die Kontur.`);
     ok(!schlupf, 'Faden zieht sich überall in die Kerben.', `${schlupf} Kerben, aus denen der Faden rutschen kann (rot markiert).`);
     ok(!K.stoss, 'Faden läuft frei an den Haltern vorbei.', `${K.stoss} Fäden je Feld stoßen oben oder unten an den Halter.`);
-    const B = A.birne, ab = K.minR - B.d / 2; ok(ab >= B.luft, `Abstand Faden zu Birne (Ø ${B.d}): ca. ${de(ab)} mm.`, `Faden nur ca. ${de(Math.max(0, ab))} mm neben der Birne (Ø ${B.d}). Mindestens ${B.luft} mm einhalten, mehr Rippen nehmen.`);
+    const B = { ...A.birne, d: S.birneD }, ab = K.minR - B.d / 2; ok(ab >= B.luft, `Abstand Faden zu Birne (Ø ${B.d}): ca. ${de(ab)} mm.`, `Faden nur ca. ${de(Math.max(0, ab))} mm neben der Birne (Ø ${B.d}). Mindestens ${B.luft} mm einhalten, mehr Rippen nehmen.`);
   }
   ok(G.passt(erg.umriss, bx, by), 'Rippe passt aufs Druckbett.', 'Rippe ist zu groß für das Druckbett.');
-  if (dmax > Math.min(bx, by) - 4) ok(false, '', `${A.namen.obenKurz} oder ${A.namen.untenKurz} mit Ø ${de(dmax)} mm passt nicht aufs Druckbett.`);
-  if (of.ri * 2 < A.birne.d + 6) ok(false, '', `Ringöffnung unter ${A.birne.d + 6} mm: Eine Birne mit Ø ${A.birne.d} lässt sich nicht mehr wechseln.`);
+  if (of.ra * 2 > Math.min(bx, by) - 4) ok(false, '', `${hg ? A.namen.untenKurz : A.namen.obenKurz} mit Ø ${de(of.ra * 2)} mm passt nicht aufs Druckbett.`);
+  for (const q of liste) { if (q.breit > Math.min(bx, by) - 4) ok(false, '', `${q.name} mit ${de(q.breit)} mm Breite passt nicht aufs Druckbett.`); if (q.hoch > bz) ok(false, '', `${q.name} ist mit ${de(q.hoch)} mm höher als der Druckraum (${de(bz)} mm).`); }
+  if (Math.min(H.o.x, H.u.x) < S.birneD / 2 + 5) ok(false, '', `Birne mit Ø ${de(S.birneD)} mm stößt innen fast an die Rippen. Ring und ${hg ? 'Platte' : A.namen.untenKurz} größer machen.`);
+  if (of.ri * 2 < S.birneD + 6) ok(false, '', `Ringöffnung unter ${S.birneD + 6} mm: Eine Birne mit Ø ${S.birneD} lässt sich nicht mehr wechseln.`);
   if (H.o.v - H.u.b < 30) ok(false, '', 'Ring oben und unten liegen zu nah beieinander.');
   if (A.fuss) ok(kipp >= 15, `Kippt überschlägig erst ab ${de(kipp)}° Neigung.`, `Kopflastig: kippt überschlägig schon ab ${de(kipp)}° Neigung.`);
   const sr = G.geschraubt(S);
@@ -310,6 +289,7 @@ function pruefe() {
     }
   }
   A.pruefung?.(S, { ok, info: t => L.push([1, t]), fehler: t => L.push([0, t]), de, schirm: n * gR + gK + gF + g.PETG, gewicht, hoehe: z1 - z0, kipp, loch: lo, bett });
+  if (X.waende < 4 || fuellung('rippe') < 60) ok(false, '', `Stabilität ist mit 4 Wänden und 60 % Füllung gerechnet. Eingestellt sind ${X.waende} Wände und ${fuellung('rippe')} %.`);
   const st = erg.stab; $('stark').hidden = !st || (st.faktor >= 2 && st.weg <= 3);
   if (st === undefined) L.push([1, 'Stabilität wird gerechnet …']);
   else if (!st) L.push([0, 'Stabilität lässt sich für diese Form nicht rechnen.']);
@@ -319,40 +299,81 @@ function pruefe() {
     ok(st.weg <= 3, `Verformung auf Dauer ca. ${de(st.weg, 1)} mm.`, `Verformt sich auf Dauer ca. ${de(st.weg, 1)} mm (Ziel höchstens 3).`);
   }
   $('pruefung').replaceChildren(...L.sort((a, b) => a[0] - b[0]).map(([g, t]) => { const l = document.createElement('li'); l.textContent = t; if (!g) l.className = 'nein'; return l; }));
-  pruefe.schlecht = L.filter(q => !q[0]).length;
+  pruefe.schlecht = L.filter(q => !q[0]).length; const k = $('k-pruef'); k.textContent = pruefe.schlecht ? `${pruefe.schlecht} ${pruefe.schlecht === 1 ? 'Punkt' : 'Punkte'} offen` : st === undefined ? 'rechnet …' : 'alles in Ordnung'; k.className = pruefe.schlecht ? 'rot' : '';
 }
 
 // ---------- Export ----------
 let dl = null; const speicher = window.claude?.use?.('downloads').then(d => dl = d, () => null);
-const J = () => JSON.stringify(JSON.parse(inhalt(S)), null, 1);
-function datei(art) {
-  if (plan) { cancelAnimationFrame(plan); plan = 0; rechne(); }
-  umfeldBauen(); const A = G.art(S), V = '_V' + S.stand, alle = [['rippe', `Rippe_${S.anzahl}x${V}.stl`, () => G.stl(erg.mesh, 'Rippe' + V)], ['ring', `Kronenring${V}.stl`, () => G.stl(teile.ring, 'Kronenring' + V)], ...teile.liste.map(q => [q.id, `${q.datei}${V}.stl`, () => G.stl(q.mesh, q.datei + V, q.druck)])];
-  if (art === 'json') return [`${(S.pname || 'Fadenlampe_Projekt').replace(/[^\p{L}\d ._-]/gu, '').trim() || 'Fadenlampe_Projekt'}${V}.json`, J()];
-  if (art !== 'zip') { const q = alle.find(q => q[0] === art); return [q[1], q[2]()]; }
-  const sr = G.geschraubt(S), info = `${A.name}, Stand V${S.stand}\r\n\r\nRippe: ${S.anzahl} x drucken, PLA, 4 Wände, 60 % Füllung, flach liegend\r\nKronenring: 1 x, PLA, 4 Wände, 40 %\r\n${teile.liste.map(q => `${q.name}: 1 x, ${q.mat}, 4 Wände, ${q.fuellung}\r\n`).join('')}${sr ? `Schrauben je Rippe: oben M3 x ${G.schraube(G.halter(S).o, 6.8)}, unten M3 x ${G.schraube(G.halter(S).u, 8.8)}, zusammen ${2 * S.anzahl} Stück. Von Hand eindrehen, nicht überziehen. Erst schrauben, dann wickeln.\r\n` : ''}Keine Stützen vorgesehen.\r\n\r\nKordel: ${de(S.kordel, 1)} mm, ca. ${de(erg.K.laenge)} m, ${erg.K.n} Kerben je Rippe\r\nMuster: ${$('muster').selectedOptions[0].text}\r\n${G.wickelfolge(S, erg.K).kordeln > 1 ? 'Wickeln mit zwei Kordeln: A startet an Rippe 1 oben, B an Rippe 1 unten, rundenweise abwechselnd zur Mitte.' : 'Wickeln mit einer Kordel, Start an Rippe 1 in der obersten Kerbe.'} Schritt für Schritt in der Wickelhilfe des Generators.\r\nNur straff wickeln, höchstens ${S.zug} g Zug je Faden.\r\n\r\nNur LED, max. ${A.birne.watt} W. ${A.hinweise(S)}\r\nVor dem Betrieb von einer Elektrofachkraft ansehen lassen.\r\n\r\nPrüfung im Generator:\r\n${[...$('pruefung').children].map(l => '- ' + l.textContent).join('\r\n')}\r\n`;
-  return [`Fadenlampe${V}.zip`, G.zip([...alle.map(q => [q[1], q[2]()]), [`Rippe${V}.dxf`, G.dxf(erg.polys)], [`Fadenlampe_Projekt${V}.json`, J()], [`Hinweise${V}.txt`, '\ufeff' + info]])];
+const J = () => JSON.stringify(JSON.parse(inhalt(S)), null, 1), selbst = p => p;
+const fuellung = q => { const id = q.id || q; return S.ex.fuell[id] ?? (id === 'rippe' ? 60 : id === 'ring' ? 40 : id === 'probe' ? 60 : parseInt(q.fuellung) || 25); };
+function exTeile() {
+  const l = [{ id: 'rippe', name: 'Rippe', datei: 'Rippe', mat: 'PLA', mesh: erg.mesh, f: selbst, zahl: S.anzahl, polys: erg.polys, lage: 'flach' }, { id: 'ring', name: 'Kronenring', datei: 'Kronenring', mat: 'PLA', mesh: teile.ring, f: selbst, zahl: 1, lage: 'flach' }, ...teile.liste.map(q => ({ ...q, f: q.druck || selbst, zahl: 1, lage: (q.fuellung.split(',')[1] || 'flach').trim() }))];
+  return l.map(q => ({ ...q, fuell: fuellung(q), g: gramm(q.mesh, q.mat, S.ex.waende, fuellung(q)) }));
 }
-$('export').onclick = async () => { if (!erg) return; if (plan) { cancelAnimationFrame(plan); plan = 0; rechne(); } if (erg.stab === undefined) { clearTimeout(rechne.s); await stabilRechnen(); } $('ex-n').textContent = S.anzahl; $('ex-warn').textContent = pruefe.schlecht ? `Achtung: ${pruefe.schlecht} offene Punkte in der Prüfung.` : ''; $('meldung').textContent = `Nächster Stand: V${S.stand}`; $('dlg').showModal(); };
+const exName = () => dateiname(S.ex.name) || dateiname(S.pname || '') || 'Fadenlampe';
+function exBauen() {                                          // [[Dateiname, Inhalt], ...] nach den Einstellungen der Maske
+  const X = S.ex, V = '_V' + S.stand, alle = exTeile(), mit = alle.filter(q => !X.aus[q.id]), bett = bettMass(S), aus = [], hinweis = [];
+  const k = mat => 1 + X['schrumpf' + mat] / 100, skal = q => { const z = k(q.mat), f = q.f; return z === 1 ? q : { ...q, f: p => f(p).map(x => x * z), polys: q.polys?.map(p => p.map(x => [x[0] * z, x[1] * z])) }; };
+  const l = mit.map(skal); if (X.probe) l.push({ id: 'probe', name: 'Passprobe', datei: 'Passprobe', mat: 'PLA', mesh: G.passprobe(S), f: p => p.map(x => x * k('PLA')), zahl: 1 });
+  if (X.anordnung === 'platten') {
+    const P = platten(l.map(q => ({ ...q, name: q.datei })), bett, X.abstand), n = new Map();
+    for (const p of P) { if (p.zuGross) hinweis.push(`${p.name} passt nicht auf das Druckbett.`); const key = p.name + p.mat; n.set(key, [p, (n.get(key)?.[1] || 0) + 1]); }        // gleiche Platten nur einmal schreiben
+    let i = 0; for (const [p, mal] of n.values()) { const nm = `Platte_${++i}_${p.name}_${p.mat}${mal > 1 ? `_${mal}mal-drucken` : ''}${V}`; aus.push(X.format === 'stl' ? [nm + '.stl', G.stl(plattenNetz(p), nm)] : [nm + '.3mf', dreimf(nm, p.objekte)]); }
+  } else for (const q of l) { const nm = `${q.datei}${q.zahl > 1 ? `_${q.zahl}x` : ''}${V}`; aus.push(X.format === 'stl' ? [nm + '.stl', G.stl(q.mesh, nm, q.f)] : [nm + '.3mf', dreimf(nm, platten([{ ...q, polys: null }], bett, X.abstand)[0].objekte)]); }
+  if (X.dxf) aus.push([`Rippe${V}.dxf`, G.dxf(erg.polys)]); if (X.json) aus.push([`${exName()}_Projekt${V}.json`, J()]); if (X.csv) aus.push([`Stueckliste${V}.csv`, '\ufeff' + stueckliste(alle)]); if (X.txt) aus.push([`Hinweise${V}.txt`, '\ufeff' + hinweise(alle)]);
+  return { aus, hinweis };
+}
+const schraubenListe = () => G.geschraubt(S) ? [[`Schraube M3 x ${G.schraube(G.halter(S).o, 6.8)} (oben)`, S.anzahl], [`Schraube M3 x ${G.schraube(G.halter(S).u, 8.8)} (unten)`, S.anzahl]] : [];
+function stueckliste(l) {
+  const A = G.art(S), X = S.ex, z = x => String(x).replace('.', ','), r = [['Teil', 'Anzahl', 'Material', 'Füllung %', 'Gewicht gesamt g', 'Kosten ca. €']]; let sg = 0, se = 0;
+  for (const q of l) { const g = q.g * q.zahl, e = g * X['preis' + q.mat] / 1000; sg += g; se += e; r.push([q.name, q.zahl, q.mat, q.fuell, z(g.toFixed(0)), z(e.toFixed(2))]); } r.push(['Summe Druck', '', '', '', z(sg.toFixed(0)), z(se.toFixed(2))], []);
+  r.push(['Zukauf', 'Menge'], [`Kordel ${z(S.kordel)} mm`, `${Math.ceil(erg.K.laenge)} m`], [`LED ${A.birne.name}, max. ${A.birne.watt} W, Ø ${S.birneD} x ${S.birneL} mm`, 1], [`Fassung ${A.birne.name}, Kunststoff, Gewinde für ${z(S.fassung)} mm Loch`, 1], ...schraubenListe(), ...(A.werte?.(S, de) || [])); return r.map(x => x.map(y => /[;"]/.test(y) ? `"${String(y).replace(/"/g, '""')}"` : y).join(';')).join('\r\n') + '\r\n';
+}
+function hinweise(l) {
+  const A = G.art(S), X = S.ex, sr = G.geschraubt(S), schr = ['PLA', 'PETG'].filter(m => X['schrumpf' + m]).map(m => `${m} ${de(X['schrumpf' + m], 2)} %`).join(', ');
+  return `${A.name}${S.pname ? ` „${S.pname}“` : ''}, Stand V${S.stand}\r\n\r\n${l.map(q => `${q.name}: ${q.zahl} x, ${q.mat}, ${X.waende} Wände, ${q.fuell} % Füllung, ${q.lage}, ca. ${de(q.g * q.zahl)} g\r\n`).join('')}Schichthöhe ${de(X.schicht, 2)} mm. Keine Stützen vorgesehen.\r\n${schr ? `Schrumpfausgleich ist in den Druckdaten schon enthalten: ${schr}. Im Slicer nicht noch einmal einstellen.\r\n` : ''}${X.probe ? 'Passprobe zuerst drucken: 1 bis 5 Kerben am Rand stehen für 0,2 bis 0,6 mm Spiel. Den Wert, der sich gut stecken lässt, im Generator unter „Spiel in Schlitzen“ eintragen.\r\n' : ''}${sr ? `Schrauben je Rippe: oben M3 x ${G.schraube(G.halter(S).o, 6.8)}, unten M3 x ${G.schraube(G.halter(S).u, 8.8)}, zusammen ${2 * S.anzahl} Stück. Von Hand eindrehen, nicht überziehen. Erst schrauben, dann wickeln.\r\n` : ''}\r\nKordel: ${de(S.kordel, 1)} mm, ca. ${de(erg.K.laenge)} m, ${erg.K.n} Kerben je Rippe\r\nMuster: ${$('muster').selectedOptions[0].text}\r\n${G.wickelfolge(S, erg.K).kordeln > 1 ? 'Wickeln mit zwei Kordeln: A startet an Rippe 1 oben, B an Rippe 1 unten, rundenweise abwechselnd zur Mitte.' : 'Wickeln mit einer Kordel, Start an Rippe 1 in der obersten Kerbe.'} Schritt für Schritt in der Wickelhilfe des Generators.\r\nNur straff wickeln, höchstens ${S.zug} g Zug je Faden.\r\n\r\nNur LED, max. ${A.birne.watt} W, Birne Ø ${S.birneD} x ${S.birneL} mm. ${A.hinweise(S)}\r\nVor dem Betrieb von einer Elektrofachkraft ansehen lassen.\r\n\r\nPrüfung im Generator:\r\n${[...$('pruefung').children].map(l => '- ' + l.textContent).join('\r\n')}\r\n`;
+}
+// Maske
+const XK = { format: 'x-format', anordnung: 'x-anordnung' };
+function exZeigen() {
+  const X = S.ex, l = exTeile(); let g = 0, e = 0;
+  $('x-teile').replaceChildren(...l.map(q => {
+    const tr = document.createElement('tr'), an = !X.aus[q.id], m = q.g * q.zahl, p = m * X['preis' + q.mat] / 1000; if (an) { g += m; e += p; } else tr.className = 'aus';
+    tr.innerHTML = `<td><label><input type="checkbox" ${an ? 'checked' : ''}> ${q.zahl > 1 ? q.zahl + ' × ' : ''}${q.name}</label></td><td>${q.mat}</td><td><input type="number" min="5" max="100" step="5" value="${q.fuell}" aria-label="Füllung ${q.name} in Prozent"></td><td>${de(m)} g</td><td>${de(p, 2)} €</td>`;
+    const [c, f] = tr.querySelectorAll('input'); c.onchange = () => { if (c.checked) delete X.aus[q.id]; else X.aus[q.id] = true; exNeu(); }; f.onchange = () => { if (Number.isFinite(f.valueAsNumber)) X.fuell[q.id] = Math.min(100, Math.max(5, Math.round(f.valueAsNumber))); exNeu(); }; return tr;
+  }));
+  $('x-summe').textContent = `${de(g)} g, ca. ${de(e, 2)} €`;
+  for (const k in XK) $(XK[k]).value = X[k]; for (const k in EXGRENZEN) $('x-' + k).value = X[k]; for (const k of ['probe', 'dxf', 'json', 'txt', 'csv']) $('x-' + k).checked = X[k]; $('x-name').value = X.name; $('x-name').placeholder = exName(); $('z-x-abstand').hidden = X.anordnung !== 'platten';
+  $('k-x-teile').textContent = `${l.filter(q => !X.aus[q.id]).length} von ${l.length}`; $('k-x-format').textContent = `${X.format.toUpperCase()}, ${X.anordnung === 'platten' ? 'fertige Platten' : 'Einzelteile'}`; $('k-x-druck').textContent = `${X.waende} Wände, ${de(X.schicht, 2)} mm`; $('k-x-genau').textContent = X.schrumpfPLA || X.schrumpfPETG || X.probe ? [X.schrumpfPLA ? `PLA +${de(X.schrumpfPLA, 2)} %` : '', X.schrumpfPETG ? `PETG +${de(X.schrumpfPETG, 2)} %` : '', X.probe ? 'mit Passprobe' : ''].filter(Boolean).join(', ') : 'ohne Ausgleich'; $('k-x-mehr').textContent = ['dxf', 'csv', 'txt', 'json'].filter(k => X[k]).map(k => k.toUpperCase()).join(', ') || 'keine';
+  const offen = l.filter(q => X.aus[q.id] === undefined).length || X.probe || X.dxf || X.json || X.txt || X.csv; $('x-los').disabled = !offen; $('ex-warn').textContent = pruefe.schlecht ? `Achtung: ${pruefe.schlecht} ${pruefe.schlecht === 1 ? 'offener Punkt' : 'offene Punkte'} in der Prüfung.` : ''; $('meldung').textContent = `Dieser Export wird V${S.stand}.`;
+}
+function exNeu() { pruefe(); merken(); exZeigen(); }
+for (const k in XK) $(XK[k]).onchange = e => { S.ex[k] = e.target.value; exNeu(); };
+for (const k in EXGRENZEN) $('x-' + k).onchange = e => { const x = e.target.valueAsNumber, [a, b] = EXGRENZEN[k]; if (Number.isFinite(x)) S.ex[k] = Math.min(b, Math.max(a, k === 'waende' ? Math.round(x) : x)); exNeu(); };
+for (const k of ['probe', 'dxf', 'json', 'txt', 'csv']) $('x-' + k).onchange = e => { S.ex[k] = e.target.checked; exNeu(); };
+$('x-name').onchange = e => { S.ex.name = dateiname(e.target.value).slice(0, 50); exNeu(); };
+$('x-standard').onclick = () => { S.ex = structuredClone(EX); exNeu(); };
+async function aktuell() { if (plan) { cancelAnimationFrame(plan); plan = 0; rechne(); } umfeldBauen(); if (erg.stab === undefined) { clearTimeout(rechne.s); await stabilRechnen(); } }
+$('export').onclick = async () => { if (!erg) return; await aktuell(); exZeigen(); $('dlg').showModal(); };
 $('zu').onclick = () => $('dlg').close();
-function exportKnoepfe() {                                     // ein Knopf je Teil der gewählten Lampenart
-  const l = G.art(S).teile(S); $('ex-t').textContent = l.filter(q => q.mat === 'PETG').map(q => q.name).join(' und ');
-  for (const b of document.querySelectorAll('[data-teil]')) b.remove();
-  for (const q of l) { const b = document.createElement('button'); b.dataset.teil = b.dataset.x = q.id; b.textContent = q.name + ' (STL)'; b.onclick = exportieren; document.querySelector('[data-x=json]').before(b); }
-}
-const exportieren = async e => { const b = e.currentTarget;
-  const m = $('pd').open ? $('p-meld') : $('meldung');
+async function ablegen(filename, data, m) {
   try {
-    const [filename, data] = datei(b.dataset.x);
     if (window.claude?.use && !dl) dl = await speicher;
     if (dl) await dl.save({ filename, data });
     else if (!window.claude?.use) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9e3); }
-    else { m.textContent = 'Speichern ist in dieser Ansicht nicht möglich. Seite im Browser öffnen.'; return; }
-    m.textContent = `${filename} gespeichert.`;
-    if (b.dataset.x === 'zip') { S.stand++; hist[hi] = JSON.stringify(S); try { localStorage.setItem('rippen-generator', hist[hi]); } catch {} m.textContent += ` Der nächste Stand heißt V${S.stand}.`; }
-  } catch (e) { m.textContent = e?.code === 'declined' ? 'Nicht gespeichert.' : e?.code === 'rate_limited' ? 'Bitte kurz warten und erneut versuchen.' : 'Speichern hat nicht geklappt. Seite im Browser öffnen und erneut versuchen.'; console.error(e); }
+    else { m.textContent = 'Speichern ist in dieser Ansicht nicht möglich. Seite im Browser öffnen.'; return false; }
+    m.textContent = `${filename} gespeichert.`; return true;
+  } catch (e) { m.textContent = e?.code === 'declined' ? 'Nicht gespeichert.' : e?.code === 'rate_limited' ? 'Bitte kurz warten und erneut versuchen.' : 'Speichern hat nicht geklappt. Seite im Browser öffnen und erneut versuchen.'; console.error(e); return false; }
+}
+$('x-los').onclick = async () => {
+  const b = $('x-los'), m = $('meldung'); b.disabled = true; m.textContent = 'Druckdaten werden gebaut …'; await new Promise(f => setTimeout(f, 30));
+  try {
+    const { aus, hinweis } = exBauen(), einzeln = aus.length === 1 && /\.(stl|json)$/.test(aus[0][0]), [n, d] = einzeln ? aus[0] : [`${exName()}_V${S.stand}.zip`, G.zip(aus)];
+    const fest = S.pid && !offenerStand();
+    if (await ablegen(n, d, m)) { S.stand++; hist[hi] = JSON.stringify(S); try { localStorage.setItem('rippen-generator', hist[hi]); } catch {} projektTitel(); if (fest) sichern(S.pname); m.textContent += ` ${aus.length > 1 ? aus.length + ' Dateien. ' : ''}Der nächste Export wird V${S.stand}.`; }
+    if (hinweis.length) m.textContent += ' ' + hinweis.join(' ');
+  } catch (e) { console.error(e); m.textContent = 'Der Export ist fehlgeschlagen. Maße prüfen und erneut versuchen.'; } b.disabled = false;
 };
-for (const b of document.querySelectorAll('[data-x]')) b.onclick = exportieren;
 $('laden').onclick = () => $('datei').click();
 $('datei').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try {
     const o = JSON.parse(await f.text()); if (!o || !Array.isArray(o.punkte)) throw 0; delete o.pid; uebernimm(saeubern(o)); $('p-feld').value = f.name.replace(/\.json$/i, '').slice(0, 60); $('p-meld').textContent = 'Datei geladen. Zum Behalten unter einem Namen speichern.'; listeZeigen();
@@ -366,8 +387,10 @@ const lokal = () => { try { const o = JSON.parse(localStorage.getItem('rippen-pr
 const lokalSchreiben = o => localStorage.setItem('rippen-projekte', JSON.stringify(o));
 const eintrag = (id, d) => d && typeof d.daten === 'string' ? { id, name: String(d.name || 'Ohne Namen').slice(0, 60), daten: d.daten, zeit: +d.zeit || 0, wickel: typeof d.wickel === 'string' ? d.wickel : '' } : null;
 function lokalLesen() { for (const [id, d] of Object.entries(lokal())) { const e = eintrag(id, d); if (e && !P.liste.has(id)) P.liste.set(id, { ...e, lokal: true }); } }
+const ohneEx = j => inhalt({ ...saeubern(JSON.parse(j)), ex: 0 }), gleich = (a, b) => { try { return a === b || ohneEx(a) === ohneEx(b); } catch { return false; } };
+const offenerStand = () => { const e = S.pid && P.liste.get(S.pid); return !e || !gleich(e.daten, inhalt(S)); };
 function projektTitel() {
-  const e = S.pid && P.liste.get(S.pid), offen = !e || e.daten !== inhalt(S); $('p-name').textContent = S.pid ? `${S.pname} V${S.stand}${!P.bereit ? '' : offen ? ' · nicht gespeichert' : ' · gespeichert'}` : '';
+  const offen = offenerStand(); $('p-name').textContent = S.pid ? `${S.pname} V${S.stand}${!P.bereit ? '' : offen ? ' · nicht gespeichert' : ' · gespeichert'}` : '';
 }
 const datum = z => new Date(z).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 function listeZeigen() {
@@ -384,7 +407,7 @@ function listeZeigen() {
   }));
   if (!P.liste.size) { const li = document.createElement('li'); li.style.display = 'block'; li.textContent = P.bereit ? 'Noch nichts gespeichert.' : 'Projekte werden geladen …'; ul.append(li); }
 }
-function uebernimm(s) { S = s; wahl = -1; werkzeug('punkte'); zeigeWerte(); neu(); merken(); projektTitel(); }
+function uebernimm(s) { S = s; wahl = -1; box.fest = false; einpassen = true; werkzeug('punkte'); zeigeWerte(); neu(); merken(); projektTitel(); }
 function stempeln(alt, id, name) {                             // Projektzuordnung auch im Rückgängig-Verlauf nachziehen
   S.pid = id; S.pname = name; hist = hist.map(j => { const o = JSON.parse(j); if (o.pid !== alt) return j; o.pid = id; o.pname = name; return JSON.stringify(o); });
   hist[hi] = JSON.stringify(S); try { localStorage.setItem('rippen-generator', hist[hi]); } catch {}
@@ -411,8 +434,12 @@ $('p-auf').onclick = () => projekteAuf(); $('p-zu').onclick = () => $('pd').clos
 $('p-sichern').onclick = async () => { if (S.pid) await sichern(S.pname); else { projekteAuf(); $('p-meld').textContent = 'Namen eingeben und speichern.'; $('p-feld').focus(); } };
 $('p-form').onsubmit = async e => { e.preventDefault(); if (!$('p-feld').value.trim()) { $('p-meld').textContent = 'Bitte einen Namen eingeben.'; $('p-feld').focus(); return; } if (await sichern($('p-feld').value)) $('p-neu').hidden = false; };
 $('p-neu').onclick = () => sichern($('p-feld').value || S.pname || '', true);
-$('p-leer').onclick = () => { uebernimm(structuredClone(START)); $('p-feld').value = ''; $('pd').close(); };
-$('p-datei').onclick = () => document.querySelector('[data-x=json]').click();
+const neuesProjekt = assistent($('neu'), { projekte: () => projekteAuf(), fertig: async (s, name, zeichnen) => {
+  if (offenerStand() && inhalt(saeubern(S)) !== inhalt(saeubern(null))) await sichern(`${S.pname || G.art(S).name} (nicht gespeicherter Stand)`.slice(0, 60), true);      // bisherige Arbeit nicht verlieren
+  const n = saeubern(s); delete n.merk; hist = []; hi = -1; W.sig = ''; try { localStorage.removeItem('rippen-wickeln'); } catch {} uebernimm(n); if (zeichnen) werkzeug('frei'); else if (bereit) try { await aktuell(); if (erg?.stab && (erg.stab.faktor < 2 || erg.stab.weg > 3)) { await staerken(); await aktuell(); } } catch (e) { console.error(e); }
+  await sichern(name); } });
+$('p-leer').onclick = () => { $('pd').close(); neuesProjekt.auf(S); }; $('p-neuproj').onclick = () => neuesProjekt.auf(S);
+$('p-datei').onclick = () => ablegen(`${exName()}_Projekt_V${S.stand}.json`, J(), $('p-meld'));
 async function projekteLaden() {
   lokalLesen(); if (!window.claude?.use) { P.bereit = true; listeZeigen(); return; }
   P.frist = setTimeout(() => { P.bereit = true; if ($('pd').open && !P.liste.size) $('p-meld').textContent = 'Ablage im Konto gerade nicht erreichbar.'; listeZeigen(); }, 10000);
@@ -486,6 +513,7 @@ async function raum() {
   const lampe = new T.PointLight('#ffc98a', 0, 0, 1.1); lampe.position.set(0, 0, 216); lampe.castShadow = true; lampe.shadow.mapSize.set(1024, 1024); lampe.shadow.camera.near = 34; lampe.shadow.camera.far = 3000; lampe.shadow.bias = -.004; sz.add(lampe);
   const glas = new T.MeshStandardMaterial({ color: '#fff3dc', emissive: '#ffd9a0', emissiveIntensity: 0, roughness: .4 }), birne = new T.Group();
   const kug = new T.Mesh(new T.SphereGeometry(30, 32, 24), glas); kug.position.z = 76; const hals = new T.Mesh(new T.CylinderGeometry(24, 14, 26, 32), glas); hals.rotation.x = Math.PI / 2; hals.position.z = 44; const fas = new T.Mesh(new T.CylinderGeometry(21, 21, 34, 32), new T.MeshStandardMaterial({ color: '#e9e4db' })); fas.rotation.x = Math.PI / 2; fas.position.z = 16; birne.add(kug, hals, fas); sz.add(birne);
+  const birneFormen = () => { const f = S.birneD / 60, m = S.birneL - 6 - S.birneD / 2, a = Math.max(3, m - 4 - 31), e = Math.min(1, S.fassung / 41); kug.scale.setScalar(f); kug.position.z = m; hals.scale.set(Math.max(.6, Math.min(f, 1.3)), a / 26, Math.max(.6, Math.min(f, 1.3))); hals.position.z = 31 + a / 2; fas.scale.set(e, 1, e); return m; };
   const kabel = new T.Group(), km = new T.MeshStandardMaterial({ color: '#e9e4db' }); { const a = new T.Mesh(new T.CylinderGeometry(3.2, 3.2, 1500, 16), km), b = new T.Mesh(new T.CylinderGeometry(8, 21, 32, 32), km); a.rotation.x = b.rotation.x = Math.PI / 2; a.position.z = 780; b.position.z = 18; kabel.add(a, b); } sz.add(kabel);
   const geo = m => { let g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(m.v, 3)); g.setIndex(new T.BufferAttribute(m.i, 1)); g = g.toNonIndexed(); g.computeVertexNormals(); return g; };
   let rippen = [], ring = null, koerper = [], rohr = null, faden = null; const zyl = new T.CylinderGeometry(1, 1, 1, 6, 1, true).rotateX(Math.PI / 2);
@@ -546,7 +574,7 @@ async function raum() {
   $('binden').onclick = () => { W.an = !W.an; $('faeden').disabled = W.an; $('binden').setAttribute('aria-pressed', W.an); $('hilfe').hidden = !W.an; if (W.an) { if (an('einzeln')) $('einzeln').setAttribute('aria-pressed', false); if (an('licht')) $('licht').setAttribute('aria-pressed', false); W.sig = W.sig || ''; wickelNeu(); wickBauen(); } else { spielen(false); wickBauen(); } versatz(); wand.visible = !W.an; if (W.an) { vorher = [k.position.clone(), c.target.clone()]; rahmen(); } else if (vorher) { k.position.copy(vorher[0]); c.target.copy(vorher[1]); c.update(); } sicht(); wickelZeigen(); };
   const sicht = () => {
     const e = an('einzeln'), l = an('licht') && !e; if (ring) ring.visible = !e; for (const q of koerper) q.visible = !e; if (rohr) rohr.visible = !e; birne.visible = !e; kabel.visible = !e && !!G.art(S).szene(S).pendel;
-    { const A = G.art(S), h = A.haengt, H = G.halter(S), rm = H.o.z, f = A.birne.d / 60, z = h ? rm + 2.5 : G.deck(S); birne.scale.set(f, f, h ? -f : f); birne.position.z = z; lampe.position.z = z + (h ? -76 : 76) * f; lampe.shadow.camera.near = 33 * f; kabel.position.z = rm; boden.position.z = A.szene(S).boden - .5; wand.position.z = A.szene(S).boden + 1400; if (ring) { const q = h ? H.u : H.o; ring.position.z = q.z - q.d / 2; } } if (faden) faden.visible = an('faeden') && !e && !W.an; if (wick) wick.visible = W.an && !e; for (const x of schild) x.visible = W.an && !e; spitze.visible = W.an && !e && W.pos > 0; rippen.forEach((x, i) => x.visible = !e || !i);
+    { const A = G.art(S), h = A.haengt, H = G.halter(S), rm = H.o.z, m = birneFormen(), z = h ? rm + 2.5 : G.deck(S); birne.scale.z = h ? -1 : 1; birne.position.z = z; lampe.position.z = z + (h ? -m : m); lampe.shadow.camera.near = S.birneD * .55; kabel.position.z = rm; boden.position.z = A.szene(S).boden - .5; wand.position.z = A.szene(S).boden + 1400; if (ring) { const q = h ? H.u : H.o; ring.position.z = q.z - q.d / 2; } } if (faden) faden.visible = an('faeden') && !e && !W.an; if (wick) wick.visible = W.an && !e; for (const x of schild) x.visible = W.an && !e; spitze.visible = W.an && !e && W.pos > 0; rippen.forEach((x, i) => x.visible = !e || !i);
     lampe.intensity = l ? 900 : 0; glas.emissiveIntensity = l ? 2.2 : 0; him.intensity = l ? (rohr ? 1.5 : .95) : 1.5; sonne.intensity = l ? .75 : 2; garn.emissive.set(l ? '#5a3c1c' : '#000'); male();
   };
   raumNeu = () => {
@@ -580,10 +608,11 @@ async function raum() {
 // ---------- Start ----------
 async function start(d) {
   let alt = d; if (!alt?.punkte) try { alt = JSON.parse(localStorage.getItem('rippen-generator')); } catch {}
-  if (alt) S = saeubern(alt);
+  const frisch = !d?.punkte; if (alt) S = saeubern(alt);
   zeigeWerte(); werkzeug('punkte'); merken(); projekteLaden().catch(e => { console.error(e); P.bereit = true; listeZeigen(); });
+  if (frisch) neuesProjekt.auf(alt ? S : null);                 // jeder Start beginnt mit der Maske, der letzte Stand ist einen Klick entfernt
   try { await G.init(); } catch (e) { console.error(e); $('hinweis').textContent = 'Der Geometriekern lädt in diesem Browser nicht. Bitte Chrome, Edge, Firefox oder Safari aktuell halten.'; return; }
-  bereit = true; exportKnoepfe(); rechne(); umfeldBauen();
+  bereit = true; rechne(); umfeldBauen();
   raum().catch(e => { console.error(e); const l = $('lade'); if (l) l.textContent = 'Keine 3D-Vorschau möglich (WebGL fehlt). Zeichnen und Export gehen trotzdem.'; });
 }
 window.claude?.hot?.snapshot?.(() => S);

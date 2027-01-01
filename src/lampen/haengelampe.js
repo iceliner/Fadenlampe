@@ -6,6 +6,7 @@ registriere({
   birne: { d: 60, l: 112, name: 'E27', watt: 5, luft: 25 },
   namen: { oben: 'Halteplatte oben', obenKurz: 'Platte', unten: 'Ring unten', untenKurz: 'Ring', deck: 'Halteplatte' },
   regler: ['uI', 'uH', 'uL', 'uForm'],
+  grenzen: { uH: [3, 12] },
   teile: s => { const o = halter(s).o; return [{ id: 'sockel', name: 'Halteplatte', datei: 'Halteplatte', mat: 'PETG', fuellung: '100 %, flach', dichte: .85, netz: () => platte(s), z: o.z - o.d / 2, sz: o.z }]; },
   szene: s => ({ boden: -330, pendel: halter(s).o.z }),
   pruefung(s, c) {
